@@ -1,0 +1,27 @@
+# 依赖与构建产物
+node_modules/
+dist/
+out/
+*.log
+npm-debug.log*
+
+# 系统与编辑器
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# 图标生成时的临时 Chrome 配置目录
+build/.chrome-profile*/
+build/.chrome-profile-*/
+
+# 本地测试素材（含第三方唱片封面，仅用于本机验收，不入库）
+test-assets/
+
+# 验收脚本的中间产物
+shots/
+*.tmp
+
+# 本地调试残留
+5buzgoef
+probe.js
