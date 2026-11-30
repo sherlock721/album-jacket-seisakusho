@@ -42,7 +42,12 @@ async function main() {
   const consoleErrors = [];
   const pageErrors = [];
 
-  await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+  // 连接超时要显式报错：否则 promise 永不 settle，事件循环空转后 node 静默退出，看不到任何结果
+  await new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error('WebSocket 连接 CDP 超时')), 8000);
+    ws.onopen = () => { clearTimeout(t); res(); };
+    ws.onerror = () => { clearTimeout(t); rej(new Error('WebSocket 连接 CDP 失败')); };
+  });
 
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);

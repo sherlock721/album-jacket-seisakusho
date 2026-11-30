@@ -241,8 +241,8 @@ function buildMenu() {
         { label: '关于本工具', click: () => {
           dialog.showMessageBox(win, {
             type: 'info', title: '专辑封面制作所',
-            message: '专辑封面制作所 v1.1',
-            detail: 'ALBUM JACKET SEISAKUSHO\n\n本地离线的专辑封面制作工具。内置 CD / MD / 黑胶 / 卡带 / 流媒体等格式预设，支持自定义尺寸、文字叠加与印刷级 PDF 输出。\n\nv1.1：可选择导出文件夹（批量导出不再逐张弹框）、按 A3/A4/A5/A6/B5/Letter 等纸张复制拼版，输出带裁切线的打印 PDF。\n\n所有处理都在本机完成，图片不会上传。'
+            message: '专辑封面制作所 v1.2',
+            detail: 'ALBUM JACKET SEISAKUSHO\n\n本地离线的专辑封面制作工具。内置 CD / MD / 黑胶 / 卡带 / 流媒体等格式预设，支持自定义尺寸、文字叠加与印刷级 PDF 输出。\n\nv1.2：文字块可在画面上直接拖动（右上角切「拖文字」或按住 Shift），并可用横向/纵向微调滑块精确挪位；贴标类版式的「顶部 / 居中 / 底部」现在真正生效。\n\nv1.1：可选择导出文件夹（批量导出不再逐张弹框）、按 A3/A4/A5/A6/B5/Letter 等纸张复制拼版，输出带裁切线的打印 PDF。\n\n所有处理都在本机完成，图片不会上传。'
           });
         } }
       ]

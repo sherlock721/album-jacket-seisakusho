@@ -111,7 +111,7 @@ async function main() {
 
   // 3. 真菜单：格式 → MD → MD 盘面贴标（格式菜单是两级：分组 → 预设）
   const menu1 = await evaluate(`(async () => {
-    const r = await window.testAPI.clickMenu(['格式', 'MD', 'MD 盘面贴标']);
+    const r = await window.testAPI.clickMenu(['格式', 'MD · MiniDisc（Discman）', 'MD 盘面贴标（标准 35.7×52.8）']);
     await new Promise(x => setTimeout(x, 700));
     const s = await window.testAPI.status();
     return { r, s };
@@ -181,7 +181,7 @@ async function main() {
     return p.map(x => x.group);
   })()`);
   const groups = [...new Set(menuTree)];
-  check('菜单分组齐全', groups.includes('CD') && groups.includes('MD'), groups.join(','));
+  check('菜单分组齐全', groups.includes('CD') && groups.some(g => g.startsWith('MD')), groups.join(','));
 
   // 10. 截图
   const shot = await send('Page.captureScreenshot', { format: 'png' });
