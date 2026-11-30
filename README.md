@@ -60,7 +60,7 @@ bash build/deploy-pages.sh     # 推到 gh-pages 分支，一分钟内生效
 安装包没有做代码签名，首次运行时 Windows 会弹「Windows 已保护你的电脑」。这是 SmartScreen 对所有未签名程序的统一提示，不是病毒报警：点「更多信息」→「仍要运行」就能装。介意的话先在 PowerShell 里核对哈希：
 
 ```powershell
-Get-FileHash .\AlbumJacketSeisakusho-1.1.1-win-x64-setup.exe -Algorithm SHA256
+Get-FileHash .\AlbumJacketSeisakusho-x.y.z-win-x64-setup.exe -Algorithm SHA256
 ```
 
 卸载走「设置 → 应用 → 专辑封面制作所 → 卸载」，只删程序，不会动你已经导出的图片和 PDF。
@@ -69,7 +69,7 @@ Get-FileHash .\AlbumJacketSeisakusho-1.1.1-win-x64-setup.exe -Algorithm SHA256
 
 不需要装 Node.js，也不需要懂代码：
 
-1. 打开 [Releases](https://github.com/sherlock721/album-jacket-seisakusho/releases/latest)，下载 `专辑封面制作所-x.y.z-arm64.dmg`
+1. 打开 [Releases](https://github.com/sherlock721/album-jacket-seisakusho/releases/latest)，下载 `AlbumJacketSeisakusho-x.y.z-arm64.dmg`（或体积更小的 `-arm64-mac.zip`）
 2. 双击挂载，把 `专辑封面制作所.app` 拖进「应用程序」
 3. 首次打开会被 Gatekeeper 拦住（应用未做苹果签名公证），在「应用程序」里**右键 App → 打开 → 再点「打开」**即可
 
