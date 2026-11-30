@@ -12,6 +12,7 @@
     "dist": "npm run gen && electron-builder --mac dir",
     "release": "npm run gen && electron-builder --mac dmg zip --publish never",
     "web": "npm run gen && node build/sync-web.mjs",
+    "release:win": "npm run gen && electron-builder --win nsis --x64 --publish never",
     "verify:web": "node verify.js",
     "verify:app": "node verify-electron.js"
   },
@@ -36,6 +37,30 @@
       "category": "public.app-category.graphics-design",
       "icon": "build/icon.png",
       "identity": null
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "build/icon.png",
+      "executableName": "AlbumJacketSeisakusho",
+      "artifactName": "AlbumJacketSeisakusho-${version}-win-x64-setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "专辑封面制作所",
+      "uninstallDisplayName": "专辑封面制作所 ${version}",
+      "language": "2052",
+      "installerLanguages": ["zh_CN"],
+      "deleteAppDataOnUninstall": false
     },
     "npmRebuild": false,
     "asar": true

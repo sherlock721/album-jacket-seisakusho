@@ -49,6 +49,22 @@ npm run web                    # 由 src/index.html 生成 web/index.html（逐�
 bash build/deploy-pages.sh     # 推到 gh-pages 分支，一分钟内生效
 ```
 
+### 桌面版（Windows，64 位）
+
+不需要装 Node.js，也不需要懂代码：
+
+1. 打开 [Releases](https://github.com/sherlock721/album-jacket-seisakusho/releases/latest)，下载 `AlbumJacketSeisakusho-x.y.z-win-x64-setup.exe`
+2. 双击运行，按向导装完即可；默认装到当前用户目录，不需要管理员权限，安装路径可以自己改
+3. 装完桌面和开始菜单里有「专辑封面制作所」的快捷方式
+
+安装包没有做代码签名，首次运行时 Windows 会弹「Windows 已保护你的电脑」。这是 SmartScreen 对所有未签名程序的统一提示，不是病毒报警：点「更多信息」→「仍要运行」就能装。介意的话先在 PowerShell 里核对哈希：
+
+```powershell
+Get-FileHash .\AlbumJacketSeisakusho-1.1.1-win-x64-setup.exe -Algorithm SHA256
+```
+
+卸载走「设置 → 应用 → 专辑封面制作所 → 卸载」，只删程序，不会动你已经导出的图片和 PDF。
+
 ### 桌面版（macOS，Apple 芯片）
 
 不需要装 Node.js，也不需要懂代码：
@@ -71,8 +87,9 @@ xattr -dr com.apple.quarantine "/Applications/专辑封面制作所.app"
 git clone https://github.com/sherlock721/album-jacket-seisakusho.git
 cd album-jacket-seisakusho
 npm install
-npm start          # 直接运行
-npm run release    # 打包 dmg + zip 到 dist/
+npm start            # 直接运行
+npm run release      # 打包 macOS 的 dmg + zip 到 dist/
+npm run release:win  # 打包 Windows x64 安装包到 dist/（可在 macOS 上交叉构建）
 ```
 
 `npm install` 会下载 Electron（约 100MB），国内网络慢可先设置镜像：
@@ -103,7 +120,7 @@ npm run dist     # 打包为 macOS 应用（目录模式，未签名）
 node build/make-icon.mjs
 ```
 
-用 Canvas 逐像素绘制「封套 + 红色侧标」，输出 `build/icon.png`（1024×1024），打包时由 electron-builder 转 icns。
+用 Canvas 逐像素绘制「封套 + 红色侧标」，输出 `build/icon.png`（1024×1024），打包时由 electron-builder 转成 macOS 的 icns 与 Windows 的 ico。
 
 ### 重新生成截图
 
