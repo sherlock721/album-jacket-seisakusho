@@ -1506,7 +1506,8 @@ function drawCutMarks(c, x, y, w, h, dpi, gapPx) {
   c.save();
   c.strokeStyle = '#000000';
   c.lineWidth = Math.max(1, Math.round(mm(0.35)));
-  const corners = [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]];
+  // 方向朝外：左列向左、右列向右、上行向上、下行向下，角标才落在成品外
+  const corners = [[x, y, -1, -1], [x + w, y, 1, -1], [x, y + h, -1, 1], [x + w, y + h, 1, 1]];
   for (const [cx, cy, sx, sy] of corners) {
     c.beginPath();
     c.moveTo(cx + sx * off, cy); c.lineTo(cx + sx * (off + len), cy);
