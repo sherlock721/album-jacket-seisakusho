@@ -11,6 +11,7 @@
     "start": "npm run gen && electron .",
     "dist": "npm run gen && electron-builder --mac dir",
     "release": "npm run gen && electron-builder --mac dmg zip --publish never",
+    "web": "npm run gen && node build/sync-web.mjs",
     "verify:web": "node verify.js",
     "verify:app": "node verify-electron.js"
   },

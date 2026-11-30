@@ -2,6 +2,8 @@
 
 离线的专辑封面制作工具。为音乐人与唱片爱好者打造，从取景、排版到印刷拼版一次做完，全程本机运算，图片不上传。
 
+**[▶ 在线试用](https://sherlock721.github.io/album-jacket-seisakusho/)** —— 不用安装，浏览器里直接做封面、导出 PNG。
+
 ![主界面](docs/screenshots/01-main.png)
 
 ## 截图
@@ -31,7 +33,23 @@
 
 ## 下载与运行
 
-### 直接用（macOS，Apple 芯片）
+### 在线版（任意系统，零安装）
+
+<https://sherlock721.github.io/album-jacket-seisakusho/>
+
+浏览器里完成取景、文字叠加与 PNG/JPG 导出，处理全在本地 JS 里跑，图片不会上传到任何服务器。
+「拼版 PDF」「指定导出目录」需要文件系统权限，只在桌面版提供。
+
+**没有任何统计、分析或上报代码。** 整份 `index.html` 是自包含的单文件：没有外部 `<script>`、没有 CDN 依赖、没有 `fetch` / `XHR` / `sendBeacon`，用浏览器的开发者工具「网络」面板打开，除了页面本身不会有任何请求。你可以在线点开源码自行核对——`web/index.html` 与 `src/index.html` 逐字节相同，构建时会校验这一点，出现任何外链会直接失败。
+
+静态文件在 `web/index.html`，要更新线上版本：
+
+```bash
+npm run web                    # 由 src/index.html 生成 web/index.html（逐字节复制 + 外链校验）
+bash build/deploy-pages.sh     # 推到 gh-pages 分支，一分钟内生效
+```
+
+### 桌面版（macOS，Apple 芯片）
 
 不需要装 Node.js，也不需要懂代码：
 
@@ -103,6 +121,7 @@ index.html         全部前端源码：样式、预设、渲染、拼版、交�
 src/               由 index.html 同步生成，勿直接编辑
 build/             图标生成、同步、截图、签名脚本
 docs/screenshots/  README 用截图
+web/               在线版静态文件，发布到 gh-pages
 verify.js          浏览器端验收脚本
 verify-electron.js 真 Electron 窗口验收脚本
 ```
