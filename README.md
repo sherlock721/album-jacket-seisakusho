@@ -29,6 +29,40 @@
 - **导出**：PNG / JPG / 印刷级 PDF，可指定导出文件夹批量输出，同名自动编号。基准 300 DPI，可切换 150 DPI 快速档。
 - **拼版台**：把封面按 A3 / A4 / A5 / A6 / B5 / Letter 的真实物理尺寸复制排列，自动挑选能排更多个的纸张方向，可设页边距、间距（兼作裁切余量）与份数，四角带裁切角标，一键生成可直接送印的多页 PDF。
 
+## 下载与运行
+
+### 直接用（macOS，Apple 芯片）
+
+不需要装 Node.js，也不需要懂代码：
+
+1. 打开 [Releases](https://github.com/sherlock721/album-jacket-seisakusho/releases/latest)，下载 `专辑封面制作所-x.y.z-arm64.dmg`
+2. 双击挂载，把 `专辑封面制作所.app` 拖进「应用程序」
+3. 首次打开会被 Gatekeeper 拦住（应用未做苹果签名公证），在「应用程序」里**右键 App → 打开 → 再点「打开」**即可
+
+如果仍然提示「已损坏，无法打开」，在终端执行一次：
+
+```bash
+xattr -dr com.apple.quarantine "/Applications/专辑封面制作所.app"
+```
+
+> 目前只发布 Apple 芯片（arm64）版本。Intel Mac 请按下节自行构建，或提交 issue 让我加 x64 包。
+
+### 从源码运行（需 Node.js 18+）
+
+```bash
+git clone https://github.com/sherlock721/album-jacket-seisakusho.git
+cd album-jacket-seisakusho
+npm install
+npm start          # 直接运行
+npm run release    # 打包 dmg + zip 到 dist/
+```
+
+`npm install` 会下载 Electron（约 100MB），国内网络慢可先设置镜像：
+
+```bash
+export ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
+```
+
 ## 技术栈
 
 Electron 33 + 原生 HTML/CSS/Canvas，无前端框架、无网络依赖。渲染、拼版与 PDF 生成全部在本地完成。
