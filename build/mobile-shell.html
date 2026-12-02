@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#ffffff">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>专辑封面制作所 · 手机版</title>
+<!--
+  手机版界面（Android 优先）
+  ------------------------------------------------------------------
+  这个文件由 build/make-mobile.mjs 生成，不要直接改 mobile/index.html。
+  改界面改这里；渲染核心会自动从 index.html 的 script 注入到下方占位符
+  的位置，保证两版共用同一套排版 / 导出 / 拼版算法。
+-->
+<style>
+  :root {
+    --bg: #eef1f5;
+    --panel: #ffffff;
+    --ink: #24303f;
+    --ink-2: #5b6b7c;
+    --ink-3: #93a1b0;
+    --line: #e2e8ef;
+    --brand: #e2543f;
+    --brand-dark: #c23f2c;
+    --accent: #2d6cdf;
+    --radius: 10px;
+    --top-h: 54px;
+    --tab-h: 58px;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Noto Sans SC",
+                 "Source Han Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 14px; color: var(--ink); background: var(--bg);
+    display: flex; flex-direction: column;
+    padding-bottom: env(safe-area-inset-bottom);
+    -webkit-font-smoothing: antialiased;
+  }
+  input, select, textarea, button { font-family: inherit; }
+
+  /* ================= 顶栏 ================= */
+  .m-top {
+    flex: 0 0 auto; height: var(--top-h); display: flex; align-items: center; gap: 6px;
+    padding: 0 10px 0 6px; background: var(--panel); border-bottom: 1px solid var(--line);
+    z-index: 20; position: relative;
+  }
+  .m-format {
+    flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 9px;
+    padding: 6px 8px; border-radius: 10px; cursor: pointer;
+  }
+  .m-format:active { background: #f3f6f9; }
+  .fmt-badge {
+    flex: 0 0 auto; width: 30px; height: 30px; border-radius: 8px; background: #1e2836;
+    position: relative; overflow: hidden;
+  }
+  .fmt-badge::before {
+    content: ""; position: absolute; left: 4.5px; top: 6px; width: 15px; height: 18px;
+    background: #f7f1e6; border-radius: 2px;
+  }
+  .fmt-badge::after {
+    content: ""; position: absolute; right: 4px; top: 3px; width: 5.5px; height: 24px;
+    background: var(--brand); border-radius: 1px;
+  }
+  .fmt-text { min-width: 0; flex: 1 1 auto; }
+  .fmt-text b {
+    display: block; font-size: 14px; font-weight: 600; line-height: 1.35;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .fmt-text small {
+    display: block; font-size: 10.5px; color: var(--ink-3); line-height: 1.35;
+    font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .fmt-chev { flex: 0 0 auto; color: #b8c4d0; font-size: 16px; line-height: 1; margin-left: -2px; }
+
+  .ic {
+    flex: 0 0 auto; border: 1px solid var(--line); background: #fff; color: var(--ink);
+    height: 34px; min-width: 34px; padding: 0 11px; border-radius: 9px; font-size: 13px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    cursor: pointer; transition: background .12s;
+  }
+  .ic:active { background: #f1f4f7; }
+  .ic.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+  .ic.primary:active { background: var(--brand-dark); }
+  .ic svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.8; }
+
+  /* ================= 舞台 ================= */
+  .stage {
+    flex: 1 1 auto; min-height: 0; position: relative; display: flex;
+    align-items: center; justify-content: center; padding: 14px 12px;
+    overflow: hidden; touch-action: none;
+    background:
+      linear-gradient(45deg, #e7ebf0 25%, transparent 25%, transparent 75%, #e7ebf0 75%) 0 0/16px 16px,
+      linear-gradient(45deg, #e7ebf0 25%, transparent 25%, transparent 75%, #e7ebf0 75%) 8px 8px/16px 16px,
+      #f4f7fa;
+  }
+  body.open .stage { padding: 8px; }
+  .stage canvas {
+    display: block; background: #fff; max-width: 100%; max-height: 100%;
+    box-shadow: 0 6px 26px rgba(30, 45, 60, .18); touch-action: none;
+    border-radius: 2px;
+  }
+  .stage canvas.dragging { cursor: grabbing; }
+  .stage canvas.drag-text { cursor: move; }
+  .stage-mode {
+    position: absolute; top: 8px; right: 8px; z-index: 6; display: flex;
+    border: 1px solid var(--line); border-radius: 9px; overflow: hidden;
+    background: rgba(255, 255, 255, .94); backdrop-filter: blur(8px);
+    box-shadow: 0 2px 10px rgba(30, 45, 60, .13);
+  }
+  .stage-mode button {
+    border: 0; background: transparent; padding: 6px 11px; font-size: 12px;
+    color: var(--ink-2); white-space: nowrap; cursor: pointer;
+  }
+  .stage-mode button + button { border-left: 1px solid var(--line); }
+  .stage-mode button.on { background: var(--brand); color: #fff; }
+
+  /* 画布下方那行尺寸信息：独立一行，永远不会被底部标签栏压住 */
+  .m-foot {
+    flex: 0 0 auto; height: 17px; display: flex; align-items: center;
+    justify-content: center; gap: 12px; padding: 0 10px;
+    font-size: 10px; line-height: 1; color: var(--ink-3);
+    font-variant-numeric: tabular-nums; background: #f4f7fa;
+  }
+  .m-foot b { color: var(--ink-2); font-weight: 600; }
+  body.open .m-foot { display: none; }
+
+  /* ================= 底部抽屉 ================= */
+  .sheet {
+    flex: 0 0 auto; height: 0; overflow: hidden;
+    background: var(--panel); border-radius: 16px 16px 0 0;
+    box-shadow: 0 -8px 26px rgba(30, 45, 60, .12);
+    display: flex; flex-direction: column; position: relative; z-index: 15;
+    transition: height .27s cubic-bezier(.32, .72, 0, 1);
+  }
+  body.open .sheet { height: 52vh; height: 52dvh; }
+  body.open.tall .sheet { height: 80vh; height: 80dvh; }
+
+  .sheet-grab {
+    flex: 0 0 auto; height: 20px; display: flex; align-items: center;
+    justify-content: center; cursor: pointer; touch-action: manipulation;
+  }
+  .sheet-grab i {
+    display: block; width: 38px; height: 4px; border-radius: 2px; background: #d7dfe8;
+    transition: background .15s;
+  }
+  .sheet-grab:active i { background: #bfcbd7; }
+
+  .sheet-body {
+    flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain; padding: 2px 16px 24px;
+  }
+  .panel { display: none; }
+  .panel.on { display: block; animation: fadeIn .18s ease; }
+  @keyframes fadeIn { from { opacity: .4; } to { opacity: 1; } }
+
+  /* ================= 控件 ================= */
+  .f { margin-bottom: 15px; }
+  .f > label, .f-label {
+    display: block; font-size: 11.5px; font-weight: 600; color: var(--ink-3);
+    letter-spacing: .5px; margin-bottom: 7px;
+  }
+  .f-label .val { float: right; font-weight: 500; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+  input[type=text], input[type=number], select, textarea {
+    width: 100%; border: 1px solid var(--line); border-radius: 9px;
+    padding: 10px 12px; font-size: 16px; background: #fff; color: var(--ink);
+    -webkit-appearance: none; appearance: none;
+  }
+  select {
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' fill='none' stroke='%2393a1b0' stroke-width='1.6' stroke-linecap='round'/></svg>");
+    background-repeat: no-repeat; background-position: right 12px center; padding-right: 32px;
+  }
+  textarea { resize: none; line-height: 1.55; font-size: 15px; }
+  input[type=text]:focus, input[type=number]:focus, select:focus, textarea:focus {
+    outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(45, 108, 223, .1);
+  }
+
+  input[type=range] {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 30px;
+    background: transparent;
+  }
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 4px; border-radius: 2px; background: #e4eaf1;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 22px; height: 22px;
+    border-radius: 50%; background: #fff; border: 2px solid var(--brand);
+    box-shadow: 0 1px 5px rgba(30, 45, 60, .22); margin-top: -9px;
+  }
+  input[type=range]:active::-webkit-slider-thumb { background: #fdeeeb; }
+
+  .seg {
+    display: flex; gap: 0; background: #f2f5f8; border-radius: 9px; padding: 3px;
+    flex-wrap: wrap;
+  }
+  .seg button {
+    flex: 1 1 0; min-width: 0; border: 0; background: transparent; color: var(--ink-2);
+    padding: 8px 4px; border-radius: 7px; font-size: 12.5px; cursor: pointer;
+    white-space: nowrap; transition: .12s;
+  }
+  .seg button.on { background: #fff; color: var(--brand-dark); font-weight: 600; box-shadow: 0 1px 4px rgba(30, 45, 60, .1); }
+  .seg.grid9 { display: grid; grid-template-columns: repeat(3, 1fr); }
+
+  .chk-line {
+    display: flex; align-items: center; gap: 9px; font-size: 13.5px;
+    padding: 9px 0; color: var(--ink); cursor: pointer; user-select: none;
+  }
+  .chk-line input[type=checkbox] {
+    width: 20px; height: 20px; accent-color: var(--brand); flex: 0 0 auto;
+  }
+
+  .color-row { display: flex; gap: 9px; align-items: center; }
+  .color-row input[type=color] {
+    width: 44px; height: 42px; border: 1px solid var(--line); border-radius: 9px;
+    padding: 3px; background: #fff; flex: 0 0 auto;
+  }
+  .color-row input[type=text] { flex: 1 1 auto; font-size: 14px; }
+
+  .btn {
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+    padding: 11px 15px; border-radius: 10px; font-size: 14px; cursor: pointer;
+    transition: .12s; white-space: nowrap;
+  }
+  .btn:active { background: #f1f4f7; }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; }
+  .btn.primary:active { background: var(--brand-dark); }
+  .btn.sm { padding: 8px 12px; font-size: 12.5px; }
+  .btn-row { display: flex; gap: 9px; }
+  .btn-row .btn { flex: 1 1 0; }
+
+  .hint { font-size: 11.5px; color: var(--ink-3); line-height: 1.5; margin-top: 6px; }
+  .tip { font-weight: 400; color: var(--ink-3); }
+
+  .out-card {
+    background: #f6f8fa; border-radius: 10px; padding: 10px 12px;
+    font-size: 12.5px; color: var(--ink-2); line-height: 1.6;
+    font-variant-numeric: tabular-nums;
+  }
+  .out-card b { color: var(--ink); font-size: 13.5px; }
+  .warn { display: none; font-size: 11.5px; color: #a8600f; background: #fdf4e3; border-radius: 8px; padding: 8px 10px; margin-top: 7px; line-height: 1.5; }
+  .warn.on { display: block; }
+
+  .dir-box { display: flex; gap: 7px; align-items: center; }
+  .dir-path {
+    flex: 1 1 auto; min-width: 0; font-size: 11.5px; padding: 9px 11px;
+    background: #f6f8fa; border-radius: 9px; color: var(--ink-2);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .dir-path.empty { color: var(--ink-3); }
+
+  .inline { display: flex; gap: 9px; }
+  .inline > * { flex: 1 1 0; min-width: 0; }
+
+  .nudge { display: flex; align-items: center; gap: 10px; }
+  .nudge-k { flex: 0 0 30px; font-size: 12px; color: var(--ink-2); }
+  .nudge input[type=range] { flex: 1 1 auto; }
+  .nudge-v { flex: 0 0 46px; text-align: right; font-size: 11.5px; color: var(--ink-3); font-variant-numeric: tabular-nums; }
+
+  .pp-card {
+    background: #f6f8fa; border-radius: 12px; padding: 10px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .pp-preview {
+    width: auto; max-width: 100%; height: auto; max-height: 300px; object-fit: contain;
+    border-radius: 6px; background: #fff;
+    box-shadow: 0 2px 10px rgba(30, 45, 60, .1);
+  }
+  .pp-summary {
+    font-size: 11.5px; color: var(--ink-2); text-align: center; margin-top: 8px;
+    font-variant-numeric: tabular-nums; line-height: 1.5;
+  }
+
+  /* 图片面板 */
+  .dropzone {
+    border: 1.5px dashed #cfd9e3; border-radius: 12px; padding: 22px 12px;
+    text-align: center; color: var(--ink-3); font-size: 13px; cursor: pointer;
+    background: #fafcfd; line-height: 1.7;
+  }
+  .dropzone:active { background: #f2f6f9; border-color: var(--brand); }
+  .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(66px, 1fr)); gap: 8px; margin-top: 11px; }
+  .thumb {
+    position: relative; aspect-ratio: 1; border-radius: 9px; overflow: hidden;
+    border: 2px solid transparent; background: #eef1f5; cursor: pointer;
+  }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .thumb.on { border-color: var(--brand); }
+  .thumb .del {
+    position: absolute; top: 2px; right: 2px; width: 19px; height: 19px; border-radius: 50%;
+    background: rgba(20, 28, 38, .62); color: #fff; font-size: 13px; line-height: 19px;
+    text-align: center;
+  }
+
+  /* 面板小标题 */
+  .p-head { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 12px; }
+  .p-head h2 { font-size: 16px; font-weight: 700; letter-spacing: .2px; }
+  .p-head .cnt { font-size: 11.5px; color: var(--ink-3); }
+
+  /* ================= 底部 tab ================= */
+  .m-tabs {
+    flex: 0 0 auto; height: var(--tab-h); display: flex; background: var(--panel);
+    border-top: 1px solid var(--line); z-index: 25; position: relative;
+  }
+  .m-tabs button {
+    flex: 1 1 0; border: 0; background: transparent; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 3px; font-size: 10.5px;
+    color: var(--ink-3); position: relative; cursor: pointer; padding-top: 2px;
+  }
+  .m-tabs button.on { color: var(--brand); }
+  .m-tabs button.on::before {
+    content: ""; position: absolute; top: 0; left: 50%; transform: translateX(-50%);
+    width: 24px; height: 2.5px; border-radius: 0 0 3px 3px; background: var(--brand);
+  }
+  .m-tabs svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.7; }
+
+  /* ================= 格式抽屉 ================= */
+  .scrim {
+    position: fixed; inset: 0; background: rgba(16, 24, 34, .36); opacity: 0;
+    pointer-events: none; transition: opacity .2s; z-index: 35;
+  }
+  body.drawer-open .scrim { opacity: 1; pointer-events: auto; }
+  .drawer {
+    position: fixed; top: 0; bottom: 0; left: 0; width: 88%; max-width: 400px;
+    background: var(--panel); z-index: 40; transform: translateX(-100%);
+    transition: transform .26s cubic-bezier(.32, .72, 0, 1);
+    display: flex; flex-direction: column;
+    box-shadow: 4px 0 28px rgba(18, 28, 40, .2);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  body.drawer-open .drawer { transform: none; }
+  .drawer-head {
+    flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between;
+    padding: 14px 14px 10px 16px;
+  }
+  .drawer-head b { font-size: 16px; }
+  .drawer-search { flex: 0 0 auto; padding: 0 14px 10px; }
+  .search {
+    width: 100%; border: 1px solid var(--line); border-radius: 9px;
+    padding: 9px 12px; font-size: 15px; background: #f7f9fb;
+  }
+  .search:focus { outline: none; border-color: var(--accent); background: #fff; }
+  .preset-list { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 8px 10px; }
+  .group-title {
+    font-size: 11px; font-weight: 700; color: var(--ink-2); letter-spacing: .7px;
+    padding: 12px 8px 5px; display: flex; align-items: center; gap: 6px;
+  }
+  .group-title::before { content: ""; width: 3px; height: 11px; background: var(--brand); border-radius: 2px; }
+  .preset {
+    position: relative; padding: 9px 10px 9px 36px; border-radius: 9px;
+    cursor: pointer; margin-bottom: 1px;
+  }
+  .preset:active { background: #f3f6f9; }
+  .preset .chk {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    width: 17px; height: 17px; accent-color: var(--brand);
+  }
+  .preset .nm { font-size: 13.5px; line-height: 1.4; }
+  .preset .sz {
+    font-size: 10.5px; color: var(--ink-3); line-height: 1.4; margin-top: 1px;
+    font-variant-numeric: tabular-nums;
+  }
+  .preset.active { background: #fdf1ef; }
+  .preset.active .nm { color: var(--brand-dark); font-weight: 600; }
+  .custom-box { flex: 0 0 auto; border-top: 1px solid var(--line); padding: 12px 14px 16px; background: #fbfcfd; }
+  .custom-box .row { display: flex; gap: 7px; margin-top: 7px; }
+  .custom-box input, .custom-box select { flex: 1 1 0; min-width: 0; font-size: 13px; padding: 8px 9px; border-radius: 8px; }
+
+  /* ================= toast ================= */
+  .toast {
+    position: fixed; left: 50%; bottom: calc(84px + env(safe-area-inset-bottom));
+    transform: translate(-50%, 12px); background: rgba(22, 31, 42, .93); color: #fff;
+    padding: 10px 18px; border-radius: 22px; font-size: 13px; max-width: 84%;
+    text-align: center; line-height: 1.5; opacity: 0; pointer-events: none;
+    transition: .22s; z-index: 60; backdrop-filter: blur(6px);
+  }
+  .toast.on { opacity: 1; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+
+<!-- ============ 顶栏 ============ -->
+<header class="m-top">
+  <div class="m-format" id="openFormats">
+    <span class="fmt-badge"></span>
+    <div class="fmt-text">
+      <b id="currentName">未选择格式</b>
+      <small id="currentMeta">点此选择纸张与成品尺寸</small>
+    </div>
+    <span class="fmt-chev">›</span>
+  </div>
+  <button class="ic" id="btnUpload" title="上传图片">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke-linecap="round"/></svg>
+  </button>
+  <button class="ic primary" id="btnExportTop">导出</button>
+</header>
+
+<!-- ============ 画布 ============ -->
+<section class="stage" id="stage">
+  <div class="stage-mode" id="dragMode">
+    <button data-m="image" class="on">拖图片</button>
+    <button data-m="text">拖文字</button>
+  </div>
+  <canvas id="canvas" width="800" height="800"></canvas>
+</section>
+
+<div class="m-foot">
+  <span id="footSize"></span>
+  <span id="footPhysical"></span>
+</div>
+
+<!-- ============ 底部抽屉 ============ -->
+<div class="sheet" id="sheet">
+  <div class="sheet-grab" id="sheetGrab"><i></i></div>
+  <div class="sheet-body">
+
+    <!-- ---------- 图片 ---------- -->
+    <div class="panel" data-panel="image">
+      <div class="p-head"><h2>背景图片</h2><span class="cnt" id="imgCount"></span></div>
+      <div class="dropzone" id="dropzone">
+        点此选择图片<br><span style="font-size:11.5px">JPG / PNG / WebP，可多选</span>
+      </div>
+      <div class="thumbs" id="thumbs"></div>
+
+      <div class="f" style="margin-top:16px">
+        <label>填充方式</label>
+        <div class="seg" id="segFill">
+          <button data-v="cover" class="on">填满裁切</button>
+          <button data-v="contain">完整显示</button>
+        </div>
+      </div>
+      <div class="f">
+        <label>背景色（完整显示时可见）</label>
+        <div class="color-row">
+          <input type="color" id="bgColor" value="#ffffff">
+          <input type="text" id="bgColorText" value="#ffffff">
+        </div>
+      </div>
+      <div class="f">
+        <label class="f-label">缩放 <span class="val" id="zoomVal">100%</span></label>
+        <input type="range" id="zoom" min="20" max="400" value="100">
+      </div>
+      <div class="f">
+        <label>对齐位置</label>
+        <div class="seg grid9" id="segAlign">
+          <button data-v="tl">左上</button>
+          <button data-v="tc">上中</button>
+          <button data-v="tr">右上</button>
+          <button data-v="cl">左中</button>
+          <button data-v="cc" class="on">居中</button>
+          <button data-v="cr">右中</button>
+          <button data-v="bl">左下</button>
+          <button data-v="bc">下中</button>
+          <button data-v="br">右下</button>
+        </div>
+      </div>
+      <button class="btn sm" id="btnReset" style="width:100%">重置位置与缩放</button>
+      <div class="hint">画布上单指拖动挪图，双指捏合缩放。右上角可切「拖文字」。</div>
+    </div>
+
+    <!-- ---------- 文字 ---------- -->
+    <div class="panel" data-panel="text">
+      <div class="p-head">
+        <h2>文字叠加</h2>
+        <label class="chk-line" style="padding:0;font-size:12.5px">
+          <input type="checkbox" id="textOn" checked> 启用
+        </label>
+      </div>
+
+      <div class="f">
+        <label>排版布局</label>
+        <select id="tLayout">
+          <option value="auto">自动（跟随格式）</option>
+          <option value="cover">封面：大标题 + 艺术家</option>
+          <option value="back">背面：标题 + 曲目表 + 版权</option>
+          <option value="wrap">展开盒：正面标题 + 背面曲单</option>
+          <option value="label">贴标：紧凑多行</option>
+          <option value="spine">书脊：竖排单行</option>
+        </select>
+        <div class="hint" id="tLayoutHint"></div>
+      </div>
+      <div class="f">
+        <label>专辑名称</label>
+        <input type="text" id="tTitle" placeholder="专辑 / 碟片名称">
+      </div>
+      <div class="f">
+        <label>艺术家 / 乐队</label>
+        <input type="text" id="tArtist" placeholder="Artist Name">
+      </div>
+      <div class="f">
+        <label>歌曲目录 <span class="tip">每行一首，可写「歌名 | 3:45」</span></label>
+        <textarea id="tTracks" rows="5" placeholder="1. 第一曲 | 3:45&#10;2. 第二曲 | 4:02&#10;3. 第三曲"></textarea>
+        <div class="hint" id="tTracksHint"></div>
+        <div class="btn-row" style="margin-top:8px">
+          <button class="btn sm" id="btnImportTracks">导入歌单</button>
+          <button class="btn sm" id="btnClearTracks">清空</button>
+        </div>
+        <input type="file" id="tracksFile" accept=".txt,.m3u,.m3u8,.csv,text/plain" hidden>
+      </div>
+      <div class="f">
+        <label>版权 / 制作信息</label>
+        <input type="text" id="tCredits" placeholder="© 2026 · 厂牌 · 编号">
+      </div>
+
+      <div class="f">
+        <label class="f-label">标题字号 <span class="val" id="tSizeVal">9%</span></label>
+        <input type="range" id="tSize" min="3" max="30" value="9">
+      </div>
+      <div class="f">
+        <label class="f-label">曲目字号 <span class="val" id="tTrackSizeVal">3.4%</span></label>
+        <input type="range" id="tTrackSize" min="1" max="12" step="0.1" value="3.4">
+      </div>
+      <div class="f">
+        <label>文字位置</label>
+        <div class="seg" id="segText">
+          <button data-v="top">顶部</button>
+          <button data-v="center" class="on">居中</button>
+          <button data-v="bottom">底部</button>
+        </div>
+      </div>
+      <div class="f">
+        <label>位置微调 <span class="tip">也可在画布上拖</span></label>
+        <div class="nudge">
+          <span class="nudge-k">横向</span>
+          <input type="range" id="tDx" min="-60" max="60" step="0.5" value="0">
+          <span class="nudge-v" id="tDxVal">0.0%</span>
+        </div>
+        <div class="nudge">
+          <span class="nudge-k">纵向</span>
+          <input type="range" id="tDy" min="-60" max="60" step="0.5" value="0">
+          <span class="nudge-v" id="tDyVal">0.0%</span>
+        </div>
+        <button class="btn sm" id="btnResetText" style="margin-top:8px;width:100%">位置归零</button>
+      </div>
+      <div class="f">
+        <label>对齐</label>
+        <div class="seg" id="segTextAlign">
+          <button data-v="left" class="on">左</button>
+          <button data-v="center">居中</button>
+          <button data-v="right">右</button>
+        </div>
+      </div>
+      <div class="f">
+        <label>文字颜色</label>
+        <div class="color-row">
+          <input type="color" id="tColor" value="#ffffff">
+          <input type="text" id="tColorText" value="#ffffff">
+        </div>
+      </div>
+      <div class="f">
+        <label>曲目颜色</label>
+        <div class="color-row">
+          <input type="color" id="tTrackColor" value="#ffffff">
+          <input type="text" id="tTrackColorText" value="#ffffff">
+        </div>
+      </div>
+      <label class="chk-line"><input type="checkbox" id="tNumber" checked> 曲目自动编号</label>
+      <label class="chk-line"><input type="checkbox" id="tBar" checked> 文字底部加半透明底条</label>
+      <label class="chk-line"><input type="checkbox" id="tShadow" checked> 文字加阴影</label>
+    </div>
+
+    <!-- ---------- 输出 ---------- -->
+    <div class="panel" data-panel="output">
+      <div class="p-head"><h2>导出</h2></div>
+
+      <div class="f" style="display:none">
+        <label>导出位置</label>
+        <div class="dir-box">
+          <div class="dir-path empty" id="dirPath">每次询问保存位置</div>
+          <button class="btn sm" id="btnChooseDir">选择…</button>
+          <button class="btn sm" id="btnClearDir" style="display:none">×</button>
+        </div>
+        <div class="hint" id="dirHint"></div>
+      </div>
+
+      <div class="f">
+        <label>输出像素</label>
+        <div class="out-card" id="outInfo">—</div>
+        <div class="warn" id="outWarn"></div>
+      </div>
+
+      <div class="f">
+        <label>导出格式</label>
+        <div class="seg" id="segFmt">
+          <button data-v="png" class="on">PNG</button>
+          <button data-v="jpg">JPG</button>
+          <button data-v="pdf">印刷 PDF</button>
+        </div>
+      </div>
+      <div class="f" id="qualityField" style="display:none">
+        <label class="f-label">JPG 质量 <span class="val" id="qVal">92</span></label>
+        <input type="range" id="quality" min="60" max="100" value="92">
+      </div>
+
+      <div class="f">
+        <label>印刷选项</label>
+        <label class="chk-line"><input type="checkbox" id="optMarks" checked> 输出裁切标记</label>
+        <label class="chk-line"><input type="checkbox" id="optBleed"> 增加 3mm 出血</label>
+        <label class="chk-line"><input type="checkbox" id="optGuides" checked> 预览显示折线 / 安全区</label>
+      </div>
+
+      <div class="btn-row" style="margin-bottom:9px">
+        <button class="btn primary" id="btnExport">导出当前格式</button>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="btnExportAll"><span id="exportAllLabel">批量导出勾选的格式</span></button>
+      </div>
+      <button class="btn sm" id="btnBatch" style="display:none">批量导出</button>
+      <div class="hint">在「格式」抽屉里勾选多个尺寸，可一次批量生成。</div>
+    </div>
+
+    <!-- ---------- 拼版 ---------- -->
+    <div class="panel" data-panel="print">
+      <div class="p-head"><h2>打印拼版</h2><span class="cnt">成品按实际毫米排布</span></div>
+
+      <div class="f">
+        <div class="pp-card">
+          <canvas id="ppPreview" class="pp-preview" width="480" height="680"></canvas>
+          <div class="pp-summary" id="ppSummary">—</div>
+        </div>
+      </div>
+
+      <div class="f">
+        <label>纸张大小</label>
+        <select id="ppPaper">
+          <option value="A4" selected>A4 · 210 × 297 mm</option>
+          <option value="A3">A3 · 297 × 420 mm</option>
+          <option value="A5">A5 · 148 × 210 mm</option>
+          <option value="A6">A6 · 105 × 148 mm</option>
+          <option value="B5">B5 · 176 × 250 mm</option>
+          <option value="Letter">Letter · 215.9 × 279.4 mm</option>
+          <option value="custom">自定义尺寸…</option>
+        </select>
+      </div>
+      <div class="f" id="ppCustom" style="display:none">
+        <label>自定义纸张（mm）</label>
+        <div class="inline">
+          <input type="number" id="ppCW" value="210" min="20" max="1200" step="1">
+          <input type="number" id="ppCH" value="297" min="20" max="1200" step="1">
+        </div>
+      </div>
+      <div class="f">
+        <label>纸张方向</label>
+        <div class="seg" id="segOrient">
+          <button data-v="auto" class="on">自动</button>
+          <button data-v="portrait">纵向</button>
+          <button data-v="landscape">横向</button>
+        </div>
+      </div>
+      <div class="f">
+        <label>页边距 / 间距（mm）</label>
+        <div class="inline">
+          <input type="number" id="ppMargin" value="8" min="0" max="40" step="1">
+          <input type="number" id="ppGap" value="5" min="0" max="40" step="1">
+        </div>
+      </div>
+      <div class="f">
+        <label>复制份数</label>
+        <div class="seg" id="segCount">
+          <button data-v="fill" class="on">排满整张</button>
+          <button data-v="count">指定份数</button>
+        </div>
+        <div class="inline" id="ppCountRow" style="display:none;margin-top:8px">
+          <input type="number" id="ppCount" value="6" min="1" max="200">
+        </div>
+      </div>
+      <div class="f">
+        <label class="f-label">封面缩放 <span class="val" id="ppScaleVal">100%</span></label>
+        <input type="range" id="ppScale" min="20" max="100" value="100">
+      </div>
+      <div class="f">
+        <label>输出精度</label>
+        <div class="seg" id="segDpi">
+          <button data-v="300" class="on">300 DPI</button>
+          <button data-v="150">150 DPI</button>
+        </div>
+      </div>
+      <label class="chk-line"><input type="checkbox" id="ppCut" checked> 输出裁切线</label>
+
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn primary" id="btnSheet">导出拼版</button>
+        <button class="btn" id="btnSheetPDF">拼版 PDF</button>
+      </div>
+      <div class="hint">按成品实际物理尺寸在纸张上重复排列；间距兼作裁切余量，建议 ≥ 3mm。</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ============ 底部 tab ============ -->
+<nav class="m-tabs" id="tabs">
+  <button data-panel="image" class="on">
+    <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    图片
+  </button>
+  <button data-panel="text">
+    <svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6" stroke-linecap="round"/></svg>
+    文字
+  </button>
+  <button data-panel="output">
+    <svg viewBox="0 0 24 24"><path d="M12 4v11M8 11.5l4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/><path d="M4.5 19h15" stroke-linecap="round"/></svg>
+    导出
+  </button>
+  <button data-panel="print">
+    <svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.2"/></svg>
+    拼版
+  </button>
+</nav>
+
+<!-- ============ 格式抽屉 ============ -->
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <b>选择格式</b>
+    <button class="ic" id="closeDrawer">完成</button>
+  </div>
+  <div class="drawer-search">
+    <input id="presetSearch" class="search" placeholder="搜索格式 / 尺寸…">
+  </div>
+  <div class="preset-list" id="presetList"></div>
+  <div class="custom-box">
+    <div style="font-size:11px;font-weight:700;color:var(--ink-3);letter-spacing:.8px">自定义尺寸</div>
+    <div class="row">
+      <input type="number" id="cw" placeholder="宽" value="100">
+      <input type="number" id="ch" placeholder="高" value="100">
+    </div>
+    <div class="row">
+      <select id="cunit">
+        <option value="mm">毫米 mm</option>
+        <option value="in">英寸 in</option>
+        <option value="px">像素 px</option>
+      </select>
+      <select id="cdpi">
+        <option value="150">150 DPI</option>
+        <option value="300" selected>300 DPI</option>
+        <option value="600">600 DPI</option>
+      </select>
+    </div>
+    <div class="row"><button class="btn sm" id="btnAddCustom" style="width:100%">添加自定义格式</button></div>
+  </div>
+</aside>
+
+<input type="file" id="fileInput" accept="image/*" multiple hidden>
+<span id="footTip" hidden></span>
+<div class="toast" id="toast"></div>
+
+<script>
+/*@CORE_JS@*/
+
+/* ============================================================
+   手机版适配层
+   —— 只做「界面 / 手势」，不改渲染与导出逻辑
+   ============================================================ */
+(function () {
+  const body = document.body;
+
+  /* ---------- 1. 底部面板（bottom sheet） ---------- */
+  const sheet = document.getElementById('sheet');
+  const tabs = [...document.querySelectorAll('#tabs button')];
+  let activePanel = null;
+
+  function showPanel(name, opts) {
+    if (!name) return;
+    document.querySelectorAll('.panel').forEach(p => {
+      p.classList.toggle('on', p.dataset.panel === name);
+    });
+    tabs.forEach(b => b.classList.toggle('on', b.dataset.panel === name));
+    activePanel = name;
+    body.classList.add('open');
+    sheet.querySelector('.sheet-body').scrollTop = 0;
+    if (opts && opts.tall) body.classList.add('tall');
+    // 切到拼版面板时才重算预览，避免抽屉一开就算 300dpi 大图
+    if (name === 'print') setTimeout(() => { try { renderSheetPreview(); } catch (e) {} }, 60);
+    // 导出面板：把「勾选了几个」写进按钮，省得用户猜
+    if (name === 'output') {
+      const n = state.checked.size;
+      const el = document.getElementById('exportAllLabel');
+      if (el) el.textContent = n ? `批量导出勾选的 ${n} 个格式` : '批量导出（先在格式里勾选）';
+    }
+  }
+  function closeSheet() {
+    body.classList.remove('open', 'tall');
+    tabs.forEach(b => b.classList.remove('on'));
+    activePanel = null;
+  }
+  window.__mShowPanel = showPanel;
+
+  tabs.forEach(btn => {
+    btn.addEventListener('click', () => {
+      const name = btn.dataset.panel;
+      if (activePanel === name && body.classList.contains('open')) closeSheet();
+      else showPanel(name);
+    });
+  });
+
+  document.getElementById('btnExportTop').addEventListener('click', () => showPanel('output'));
+  document.getElementById('sheetGrab').addEventListener('click', () => {
+    body.classList.toggle('tall');
+  });
+
+  // 导出后自动收面板，让用户看到结果
+  ['#btnExport', '#btnExportAll', '#btnBatch'].forEach(sel => {
+    const el = document.querySelector(sel);
+    if (el) el.addEventListener('click', () => setTimeout(closeSheet, 420));
+  });
+
+  /* ---------- 2. 格式抽屉 ---------- */
+  const openDrawer = () => body.classList.add('drawer-open');
+  const closeDrawer = () => body.classList.remove('drawer-open');
+  document.getElementById('openFormats').addEventListener('click', openDrawer);
+  document.getElementById('closeDrawer').addEventListener('click', closeDrawer);
+  document.getElementById('scrim').addEventListener('click', closeDrawer);
+  // 选中某个格式后自动收起（勾选框不算）
+  document.getElementById('presetList').addEventListener('click', e => {
+    const p = e.target.closest('.preset');
+    if (p && e.target.type !== 'checkbox') setTimeout(closeDrawer, 120);
+  });
+
+  /* ---------- 3. 双指捏合缩放 ---------- */
+  const pts = new Map();
+  let pinchBase = null;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+
+  canvas.addEventListener('pointerdown', e => {
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 2) {
+      // 第二根手指落下 → 终止单指拖动，进入捏合
+      dragging = false;
+      canvas.classList.remove('dragging', 'drag-text');
+      const [a, b] = [...pts.values()];
+      pinchBase = { d: dist(a, b) || 1, zoom: state.zoom };
+    }
+  }, { passive: true });
+
+  canvas.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinchBase && pts.size >= 2) {
+      const [a, b] = [...pts.values()];
+      const z = clamp(Math.round(pinchBase.zoom * dist(a, b) / pinchBase.d), 20, 400);
+      if (z !== state.zoom) {
+        state.zoom = z;
+        const rng = document.getElementById('zoom');
+        if (rng) rng.value = z;
+        const zv = document.getElementById('zoomVal');
+        if (zv) zv.textContent = z + '%';
+        render();
+      }
+    }
+  }, { passive: true });
+
+  const lift = e => {
+    pts.delete(e.pointerId);
+    if (pts.size < 2) pinchBase = null;
+    if (pts.size === 0) {
+      // 手机上没有「拖出画外再拖回来」的余地，收一下边界
+      const nx = clamp(state.offsetX, -1, 1), ny = clamp(state.offsetY, -1, 1);
+      if (nx !== state.offsetX || ny !== state.offsetY) {
+        state.offsetX = nx; state.offsetY = ny; render();
+      }
+    }
+  };
+  canvas.addEventListener('pointerup', lift);
+  canvas.addEventListener('pointercancel', lift);
+
+  /* ---------- 4. 顶部状态随格式刷新 ---------- */
+  // render() 里已经写了 #currentName / #currentMeta，这里只处理「没选格式」的文案
+  const meta = document.getElementById('currentMeta');
+  new MutationObserver(() => {
+    if (!state.preset && meta) meta.textContent = '点此选择纸张与成品尺寸';
+  }).observe(document.getElementById('currentName'), { childList: true, characterData: true, subtree: true });
+
+  /* ---------- 5. 首屏：默认打开图片面板 ---------- */
+  if (!state.preset) { try { selectPreset(allPresets[0]); } catch (e) {} }
+  showPanel('image');
+
+  /* ---------- 6. 安卓外壳：保存图片 / 返回键 ---------- */
+  // Android WebView 不执行 a[download]，blob 也没法交给 DownloadListener，
+  // 所以把核心的 download() 换成走原生 MediaStore。
+  const bridge = window.AndroidBridge;
+  if (bridge && typeof bridge.saveImage === 'function') {
+    download = async (blob, filename) => {
+      const dataUrl = await new Promise(r => {
+        const fr = new FileReader();
+        fr.onload = () => r(fr.result);
+        fr.readAsDataURL(blob);
+      });
+      const msg = bridge.saveImage(dataUrl, filename || ('cover_' + Date.now() + '.png'));
+      toast(msg || '已保存');
+      return filename;
+    };
+    // window.open 在 WebView 里会被拦，PDF 这条路在手机上不通
+    printPDF = () => toast('手机版暂不支持印刷 PDF，请先导出 PNG');
+  }
+
+  // 原生返回键调用：返回 'true' 表示已消费（关面板），'false' 让 Activity 退出
+  window.__mBack = function () {
+    if (body.classList.contains('drawer-open')) { closeDrawer(); return 'true'; }
+    if (body.classList.contains('open')) { closeSheet(); return 'true'; }
+    return 'false';
+  };
+
+  /* ---------- 7. 键盘弹出时保持画布可见 ---------- */
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', () => {
+      if (body.classList.contains('open')) body.classList.add('tall');
+    });
+  }
+})();
+</script>
+</body>
+</html>

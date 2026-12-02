@@ -12,6 +12,10 @@
     "dist": "npm run gen && electron-builder --mac dir",
     "release": "npm run gen && electron-builder --mac dmg zip --publish never",
     "web": "npm run gen && node build/sync-web.mjs",
+    "mobile": "node build/make-mobile.mjs",
+    "mobile:shot": "env -u ELECTRON_RUN_AS_NODE electron build/shot-mobile.js",
+    "android": "bash build/build-android.sh",
+    "verify:bridge": "env -u ELECTRON_RUN_AS_NODE electron build/verify-mobile-bridge.js",
     "release:win": "npm run gen && electron-builder --win nsis --x64 --publish never",
     "verify:web": "node verify.js",
     "verify:app": "node verify-electron.js"

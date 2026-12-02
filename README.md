@@ -24,6 +24,12 @@
 
 ![卡带 J 卡](docs/screenshots/05-cassette.png)
 
+**手机版**：界面按竖屏重新排过，画布常驻上方，图片 / 文字 / 导出 / 拼版从底部抽屉调出，改一个字就能看到画布变化。
+
+| 画布 | 文字 | 拼版 | 格式 |
+|---|---|---|---|
+| ![手机画布](docs/mobile/01-canvas.png) | ![手机文字](docs/mobile/02-text.png) | ![手机拼版](docs/mobile/03-print.png) | ![手机格式](docs/mobile/04-formats.png) |
+
 ## 功能
 
 - **30 余种尺寸预设**：CD（正面封套 / 封底 / 书脊 / 展开盒）、MD（Discman 保护盒、盘面贴标、碟面圆标、J-card）、黑胶 12 寸 LP 与 7 寸单曲、卡带 J 卡与面贴标、海报 A3/A4、流媒体与数字缩略图，也可自定义实际毫米尺寸。
@@ -48,6 +54,27 @@
 npm run web                    # 由 src/index.html 生成 web/index.html（逐字节复制 + 外链校验）
 bash build/deploy-pages.sh     # 推到 gh-pages 分支，一分钟内生效
 ```
+
+### 手机版（Android，竖屏）
+
+界面按手机重新排过，不是把桌面版缩小：顶栏选格式、中间是画布、底部四个页签（图片 / 文字 / 导出 / 拼版）弹出面板，画布始终留在上方能看见效果。
+
+1. 打开 [Releases](https://github.com/sherlock721/album-jacket-seisakusho/releases/latest)，下载 `AlbumJacketSeisakusho-x.y.z-android.apk`
+2. 手机上点开安装（需要允许「安装未知来源应用」）
+3. 装完桌面出现「专辑封面制作所」，打开即用，全程离线
+
+手势：单指拖动挪图，**双指捏合缩放**，右上角切「拖文字」后可拖文字块；返回键先收面板、再退出。
+
+和桌面版的差别：
+
+| 能力 | 手机版 |
+|---|---|
+| 取景、文字、预设、拼版预览 | 完整保留 |
+| 导出 PNG / JPG | 保存到相册 `Pictures/专辑封面制作所` |
+| 拼版 PDF | 只能预览与导出 PNG，PDF 打印留给桌面版 |
+| 指定导出文件夹 | 不需要，直接进相册 |
+
+APK 用 debug keystore 签名，仅供自己安装测试；要上应用商店必须换成正式签名。
 
 ### 桌面版（Windows，64 位）
 
@@ -114,6 +141,18 @@ npm run dist     # 打包为 macOS 应用（目录模式，未签名）
 
 `index.html` 是唯一的前端源码，`npm run gen` 会把它复制到 `src/`，Electron 加载 `src/`。改界面只改根目录的 `index.html`。
 
+### 手机版 / 安卓 APK
+
+```bash
+npm run mobile        # 把 index.html 的渲染核心注入移动界面，生成 mobile/index.html
+npm run mobile:shot   # 390×844 视口截图到 /tmp/mob-shots（含触摸手势断言）
+npm run android       # 用 Android SDK 命令行打 APK 到 dist/
+```
+
+手机界面在 `build/mobile-shell.html`（布局、页签、手势、安卓桥），渲染核心不复制——`make-mobile.mjs` 每次从 `index.html` 里抽 `<script>` 注入，所以桌面版改了排版逻辑，重跑 `npm run mobile` 手机版就跟着变。生成时会校验两件事：核心脚本引用的 90 个 DOM id 在移动界面里都存在；界面层没有外链和网络请求。
+
+APK 不走 Gradle：`build-android.sh` 直接调 `aapt2 → javac → d8 → zipalign → apksigner`，几十秒出包，体积 70 KB 左右（无第三方库）。
+
 ### 图标
 
 ```bash
@@ -136,7 +175,9 @@ node_modules/.bin/electron build/shot-readme.js
 electron/          主进程与 preload（导出、拼版 PDF、菜单、偏好存储）
 index.html         全部前端源码：样式、预设、渲染、拼版、交互
 src/               由 index.html 同步生成，勿直接编辑
-build/             图标生成、同步、截图、签名脚本
+mobile/            手机版页面，由 build/mobile-shell.html + 渲染核心生成
+android/           安卓外壳（WebView + 保存到相册 + 选图），不含 Gradle
+build/             图标生成、同步、截图、手机版生成、APK 打包脚本
 docs/screenshots/  README 用截图
 web/               在线版静态文件，发布到 gh-pages
 verify.js          浏览器端验收脚本
@@ -148,8 +189,9 @@ verify-electron.js 真 Electron 窗口验收脚本
 两个脚本都通过 CDP 驱动真实的 Chromium 窗口，逐项断言预设尺寸、渲染输出与导出落盘：
 
 ```bash
-npm run verify:web    # 纯浏览器环境
-npm run verify:app    # 真 Electron 窗口 + 真实菜单
+npm run verify:web     # 纯浏览器环境
+npm run verify:app     # 真 Electron 窗口 + 真实菜单
+npm run verify:bridge  # 手机版 + 模拟安卓桥：导出落相册、返回键、批量导出
 ```
 
 `test-assets/` 用于本地视觉抽查，内含第三方唱片封面，因此不入库。
