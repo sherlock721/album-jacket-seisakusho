@@ -81,14 +81,24 @@ public class MainActivity extends Activity {
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb,
                                              FileChooserParams params) {
+                // 上一次的 callback 必须先结掉，否则 WebView 会一直挂住后续选择
+                if (filePathCallback != null) {
+                    filePathCallback.onReceiveValue(null);
+                }
                 filePathCallback = cb;
                 try {
-                    startActivityForResult(params.createIntent(), REQ_FILE);
+                    startActivityForResult(buildPickerIntent(params), REQ_FILE);
                     return true;
                 } catch (Exception e) {
-                    filePathCallback = null;
-                    toast("打不开文件选择器");
-                    return false;
+                    // 极少数精简系统没有 DocumentsUI，退回 WebView 自带的意图
+                    try {
+                        startActivityForResult(params.createIntent(), REQ_FILE);
+                        return true;
+                    } catch (Exception e2) {
+                        filePathCallback = null;
+                        toast("打不开文件选择器：" + e2.getMessage());
+                        return false;
+                    }
                 }
             }
         });
@@ -97,16 +107,76 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
     }
 
+    /**
+     * 用 ACTION_OPEN_DOCUMENT 而不是 getContent：前者返回的 URI 可以持久化授权，
+     * 在部分国产 ROM 上也不会出现「选了文件但 data 为空」的情况。
+     */
+    private Intent buildPickerIntent(WebChromeClient.FileChooserParams params) {
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+
+        boolean imageOnly = false;
+        String[] accepts = params.getAcceptTypes();
+        if (accepts == null || accepts.length == 0) {
+            imageOnly = true;               // 本应用只选图片，默认给图片过滤
+        } else {
+            for (String t : accepts) {
+                if (t != null && !t.isEmpty() && t.startsWith("image/")) {
+                    imageOnly = true;
+                    break;
+                }
+            }
+        }
+        i.setType(imageOnly ? "image/*" : "*/*");
+        if (params.getMode() == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
+            i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        }
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        return i;
+    }
+
+    /** 把选择结果收敛成 URI 数组；没结果时返回 null */
+    private Uri[] collectUris(int res, Intent data) {
+        if (res != RESULT_OK || data == null) return null;
+
+        java.util.List<Uri> list = new java.util.ArrayList<>();
+        android.content.ClipData clip = data.getClipData();
+        if (clip != null) {
+            for (int k = 0; k < clip.getItemCount(); k++) {
+                Uri u = clip.getItemAt(k).getUri();
+                if (u != null) list.add(u);
+            }
+        }
+        if (list.isEmpty() && data.getData() != null) list.add(data.getData());
+        if (list.isEmpty()) return null;
+
+        for (Uri u : list) {
+            try {
+                getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            } catch (Exception ignore) {
+                // 授权是"能拿就拿"，拿不到不影响本次读取
+            }
+        }
+        return list.toArray(new Uri[0]);
+    }
+
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
-        if (req == REQ_FILE) {
-            if (filePathCallback != null) {
-                filePathCallback.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data));
-                filePathCallback = null;
-            }
+        if (req != REQ_FILE) {
+            super.onActivityResult(req, res, data);
             return;
         }
-        super.onActivityResult(req, res, data);
+        ValueCallback<Uri[]> cb = filePathCallback;
+        filePathCallback = null;          // 先清，避免重复回调
+        if (cb == null) return;
+
+        Uri[] picked = collectUris(res, data);
+        cb.onReceiveValue(picked);
+        if (picked == null) {
+            // 以前这里是静默返回，用户看不到任何反馈，现在明确提示
+            toast("没有拿到图片，换个来源（文件管理）再试");
+        }
     }
 
     /** 返回键：先让页面关面板，页面不收才退出 */

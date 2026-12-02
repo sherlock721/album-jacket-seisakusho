@@ -974,9 +974,27 @@ function updateTrackHint() {
    图片
    ============================================================ */
 function addFiles(files) {
-  const list = [...files].filter(f => /^image\//.test(f.type));
-  if (!list.length) { toast('没有可用的图片文件'); return; }
-  let pending = list.length;
+  const all = [...files];
+  if (!all.length) { toast('没有拿到文件，选择器返回为空'); return; }
+  // 安卓部分选择器拿不到 MIME（f.type 为空），此时退回按扩展名判断，
+  // 否则图片会被当成非图片全部丢弃、而且不给任何提示
+  const IMG_EXT = /\.(jpe?g|png|webp|gif|bmp|avif|tiff?|heic|heif)$/i;
+  const list = all.filter(f => /^image\//i.test(f.type)
+    || (!f.type && IMG_EXT.test(f.name || '')));
+  if (!list.length) {
+    toast(`选中的 ${all.length} 个文件不是图片（类型：${all[0].type || '未知'}）`);
+    return;
+  }
+
+  let pending = list.length, loaded = 0, failMsg = '';
+  const done = () => {
+    if (--pending > 0) return;
+    if (loaded) { renderThumbs(); render(); }
+    if (loaded && !failMsg) toast(`已载入 ${loaded} 张图片`);
+    else if (loaded) toast(`载入 ${loaded} 张，${list.length - loaded} 张失败：${failMsg}`);
+    else toast(`导入失败：${failMsg || '未知原因'}`);
+  };
+
   list.forEach(f => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -984,10 +1002,15 @@ function addFiles(files) {
       img.onload = () => {
         state.images.push({ id: 'i' + Date.now() + Math.random().toString(36).slice(2, 7), name: f.name, src: reader.result, img });
         if (!state.currentImage) state.currentImage = state.images[0].id;
-        if (--pending === 0) { renderThumbs(); render(); toast(`已载入 ${list.length} 张图片`); }
+        loaded++;
+        done();
       };
+      // 解码失败（HEIC、超大图等）以前是静默的，现在明确报出来
+      img.onerror = () => { failMsg = failMsg || `无法解码 ${f.name || '图片'}，试试 JPG / PNG`; done(); };
       img.src = reader.result;
     };
+    // 读取被系统拒绝时以前也是静默的
+    reader.onerror = () => { failMsg = failMsg || `读取被拒绝 ${f.name || ''}`; done(); };
     reader.readAsDataURL(f);
   });
 }
