@@ -552,6 +552,19 @@
         <input type="range" id="ppScale" min="20" max="100" value="100">
       </div>
       <div class="field">
+        <label>打印补偿 <span id="ppCompVal" class="tip" style="float:right">100.0%</span></label>
+        <div class="inline">
+          <input type="number" id="ppComp" value="100" min="80" max="130" step="0.1" title="打印补偿百分比">
+          <input type="number" id="ppMeas" value="" min="10" max="140" step="0.1" placeholder="实测 mm" title="填校准页上那条标尺的实测读数（mm）">
+        </div>
+        <div class="tip" id="ppCompHint" style="margin-top:6px">打印机缩图时用：先出校准页，量标尺，把读数填右边自动算补偿</div>
+      </div>
+      <div class="field">
+        <label>1:1 校准页</label>
+        <select id="calibSize"></select>
+        <button class="btn" id="btnCalib" style="width:100%;margin-top:8px">导出校准页（打印后量标尺）</button>
+      </div>
+      <div class="field">
         <label>输出精度</label>
         <div class="seg" id="segDpi">
           <button data-v="300" class="on">300 DPI</button>
@@ -690,6 +703,7 @@ const state = {
     mode: 'fill',        // fill 排满 / count 指定份数
     count: 6,
     scale: 100,          // 封面缩放 %
+    comp: 100,           // 打印补偿 %：驱动会缩图时填 >100，抵消「适合页面」的等比缩小
     dpi: 300,            // 拼版输出精度
     cut: true            // 裁切线
   }
@@ -1531,7 +1545,8 @@ function planImposition(p) {
   const base = paperBase();
   const mm = physicalMM(p);
   const k = Math.max(10, Math.min(400, +cfg.scale || 100)) / 100;
-  const cellW = mm.w * k, cellH = mm.h * k;
+  const comp = Math.max(80, Math.min(130, +cfg.comp || 100)) / 100;   // 打印补偿
+  const cellW = mm.w * k * comp, cellH = mm.h * k * comp;
   const margin = Math.max(0, +cfg.margin || 0);
   const gap = Math.max(0, +cfg.gap || 0);
 
@@ -1564,7 +1579,7 @@ function planImposition(p) {
   return {
     pw: o.pw, ph: o.ph, landscape, margin, gap, cellW, cellH,
     cols: o.cols, rows: o.rows, perSheet, total, sheetsCount,
-    scale: k, coverMM: mm, paperKey,
+    scale: k, comp, coverMM: mm, paperKey,
     baseLabel: cfg.paper === 'custom' ? `自定义 ${Math.round(o.pw)}×${Math.round(o.ph)}mm`
       : `${cfg.paper} ${landscape ? '横向' : '纵向'} ${Math.round(o.pw)}×${Math.round(o.ph)}mm`
   };
@@ -1695,6 +1710,8 @@ function renderSheetPreview() {
   sum.innerHTML =
     `<b>${plan.baseLabel}</b><br>` +
     `封面 <b>${plan.coverMM.w.toFixed(1)} × ${plan.coverMM.h.toFixed(1)} mm</b>（${Math.round(plan.scale * 100)}%）<br>` +
+    `单格输出 <b>${plan.cellW.toFixed(1)} × ${plan.cellH.toFixed(1)} mm</b>` +
+      (Math.abs(plan.comp - 1) > 0.0005 ? `　<span class="tip">含打印补偿 ${(plan.comp * 100).toFixed(1)}%</span>` : '') + `<br>` +
     `每张 <b>${plan.cols} 列 × ${plan.rows} 行 = ${n} 个</b>，共 <b>${plan.total}</b> 个${extra}` +
     `<br><span class="tip">红色虚线为裁切位置（仅预览显示），导出图带黑色角标</span>`;
 }
@@ -1749,6 +1766,190 @@ async function exportSheet(kind) {
     }, 'image/png'));
   }
   toast(`已导出 ${sheets.length} 张拼版图（${dpi} dpi）`);
+}
+
+/* ============================================================
+   校准页：按任意画幅输出 1:1 标尺，用来反查打印机缩放
+   量出标尺实际长度 → 填入「打印补偿」→ 拼版按比例放大
+   ============================================================ */
+/** 校准页的纸张规格（跟随下拉，方向跟随当前打印设置） */
+function calibSpec() {
+  const key = ($('#calibSize') && $('#calibSize').value) || state.print.paper || 'A4';
+  const base = key === 'custom'
+    ? { w: Math.max(20, +state.print.customW || 210), h: Math.max(20, +state.print.customH || 297) }
+    : (PAPER[key] || PAPER.A4);
+  let w = base.w, h = base.h;
+  if (key === state.print.paper && state.print.orient === 'landscape' && w < h) { const t = w; w = h; h = t; }
+  return { key, name: key === 'custom' ? '自定义' : key, w, h };
+}
+
+/** 横向标尺长度：取整到 10mm，上限 100mm */
+function calibLen(w) { return Math.max(20, Math.min(100, Math.floor((w - 16) / 10) * 10)); }
+
+function drawCalibration(spec, dpi) {
+  const pw = spec.w, ph = spec.h;
+  const d = dpi || 300;
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(pw / 25.4 * d));
+  cv.height = Math.max(1, Math.round(ph / 25.4 * d));
+  const c = cv.getContext('2d');
+  const s = d / 25.4;
+  c.setTransform(s, 0, 0, s, 0, 0);          // 1 个单位 = 1mm
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, pw, ph);
+
+  const M = 8, INK = '#1d1b18', DIM = '#75726c', RED = '#b23a26';
+  const font = (mm, w) => `${w || 400} ${mm}px "PingFang SC",-apple-system,"Helvetica Neue",sans-serif`;
+  c.textBaseline = 'alphabetic';
+
+  // 标题
+  c.fillStyle = INK; c.font = font(4.2, 600);
+  c.fillText('打印校准页 · 1:1', M, M + 3.6);
+  c.fillStyle = DIM; c.font = font(2.7, 400);
+  c.fillText(`${spec.name} ${Math.round(pw)}×${Math.round(ph)}mm · 打印时选「实际大小 / 100%」，关掉「适合页面」`,
+    M, M + 8.8, pw - 2 * M);
+
+  const ry = M + 15;                          // 横向标尺基线
+  const Lh = calibLen(pw);
+  const hRuler = (y, len) => {
+    c.fillStyle = INK; c.strokeStyle = INK; c.lineWidth = 0.22;
+    c.beginPath(); c.moveTo(M, y); c.lineTo(M + len, y); c.stroke();
+    c.textAlign = 'center';
+    for (let v = 0; v <= len; v++) {
+      const big = v % 10 === 0, mid = v % 5 === 0;
+      c.lineWidth = big ? 0.22 : 0.12;
+      c.beginPath(); c.moveTo(M + v, y); c.lineTo(M + v, y - (big ? 3.2 : mid ? 2.1 : 1.2)); c.stroke();
+      if (big) { c.font = font(2.4, 500); c.fillText(String(v), M + v, y + 3.4); }
+    }
+    c.textAlign = 'left';
+  };
+  hRuler(ry, Lh);
+  c.font = font(2.4, 500); c.fillText('mm', M + Lh + 2.2, ry + 3.4);
+
+  // 判读提示
+  c.fillStyle = DIM; c.font = font(2.5, 400);
+  c.fillText(`① 这条标尺应长 ${Lh}mm，量短了就是打印机在缩图`, M, ry + 9, pw - 2 * M);
+  c.fillText('② 把实测读数填进「打印补偿」，成品与圆随之等比放大', M, ry + 13.2, pw - 2 * M);
+
+  // 竖向标尺（查是否只有单向缩）
+  const Lv = Math.max(20, Math.min(100, Math.floor((ph - ry - 30) / 10) * 10));
+  const rx = pw - M;
+  c.strokeStyle = INK; c.lineWidth = 0.22;
+  c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx, ry + Lv); c.stroke();
+  for (let v = 0; v <= Lv; v++) {
+    const big = v % 10 === 0, mid = v % 5 === 0;
+    c.lineWidth = big ? 0.22 : 0.12;
+    c.beginPath(); c.moveTo(rx, ry + v); c.lineTo(rx - (big ? 3.2 : mid ? 2.1 : 1.2), ry + v); c.stroke();
+    if (v % 20 === 0) {
+      c.font = font(2.4, 500); c.fillStyle = INK; c.textAlign = 'right';
+      c.fillText(String(v), rx - 4.4, ry + v + 0.9);
+    }
+  }
+  c.textAlign = 'left'; c.fillStyle = DIM;
+
+  // 内容区：MD 贴标方框 + ⌀64 碟片 + 25mm 正方校验块
+  const top = ry + 17, bottom = ph - M - 30, room = bottom - top;
+
+  if (room >= 56) {
+    // 25mm 正方校验块（画幅太小时省略，避免与页脚挤在一起）
+    c.strokeStyle = INK; c.lineWidth = 0.2;
+    c.strokeRect(M, ph - M - 25, 25, 25);
+    c.font = font(2.3, 400); c.fillStyle = DIM;
+    c.fillText('25mm（应正方）', M, ph - M - 27.4);
+    const cx = pw / 2;
+    const lean = room >= 110;
+    const cy = lean
+      ? Math.max(top + 26.4, Math.min(bottom - 26.4, top + room * 0.32))
+      : Math.max(top + 26.4, Math.min(bottom - 26.4, top + room / 2));
+    if (room >= 70) {
+      c.save();
+      c.setLineDash([2, 1.6]);
+      c.strokeStyle = RED; c.lineWidth = 0.2;
+      c.beginPath(); c.arc(cx, cy, 32, 0, Math.PI * 2); c.stroke();
+      c.restore();
+      c.font = font(2.3, 400); c.fillStyle = RED;
+      c.fillText('⌀64 碟片', cx + 19, cy + 31);
+      c.fillStyle = DIM;
+    }
+    c.strokeStyle = INK; c.lineWidth = 0.3;
+    c.strokeRect(cx - 17.85, cy - 26.4, 35.7, 52.8);
+    c.textAlign = 'center';
+    c.font = font(2.8, 500); c.fillStyle = INK;
+    c.fillText('35.7 × 52.8', cx, cy - 1.2);
+    c.font = font(2.2, 400); c.fillStyle = DIM;
+    c.fillText('MD 盘面贴标', cx, cy + 4);
+    c.textAlign = 'left';
+
+    if (lean) {
+      // 大画幅：中段再放一条标尺，并把判读说明放到底部，避免大片空白
+      const y2 = Math.max(cy + 42, top + room * 0.78);
+      if (y2 + 6 < ph - M - 34) {
+        hRuler(y2, Lh);
+        c.font = font(2.5, 400); c.fillStyle = DIM;
+        c.fillText('本页所有数字均为实际毫米。多处标尺读数不一致时，先查打印驱动的「缩放 / 适应页面」设置。',
+          M, ph - M - 40, pw - 2 * M);
+      }
+    }
+  } else {
+    c.font = font(2.5, 400); c.fillStyle = DIM;
+    c.fillText('此画幅横向空间不足，仅输出标尺；要量方框请选纵向或更大纸张', M, top + 4, pw - 2 * M);
+  }
+
+  // 页脚
+  c.font = font(2.3, 400); c.fillStyle = DIM;
+  c.fillText('专辑封面制作所 · 校准页', M, ph - 3.4);
+  c.textAlign = 'right';
+  c.fillText(`期望：标尺与钢尺一致 · ${Math.round(pw)}×${Math.round(ph)}mm`, pw - M, ph - 3.4);
+  c.textAlign = 'left';
+  return cv;
+}
+
+function buildCalibSizes() {
+  const sel = $('#calibSize');
+  if (!sel || sel.options.length) return;
+  const list = [['A4', 'A4 · 210×297'], ['A3', 'A3 · 297×420'], ['A5', 'A5 · 148×210'],
+    ['A6', 'A6 · 105×148'], ['B5', 'B5 · 176×250'], ['Letter', 'Letter · 215.9×279.4'], ['custom', '自定义（用上面的尺寸）']];
+  sel.innerHTML = list.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+  sel.value = state.print.paper || 'A4';
+}
+
+function updateCompHint() {
+  const el = $('#ppCompHint');
+  if (!el) return;
+  const Lh = calibLen(calibSpec().w);
+  const comp = +state.print.comp || 100;
+  el.textContent = Math.abs(comp - 100) < 0.05
+    ? `打印机缩图时用：先出校准页，量那条 ${Lh}mm 标尺，把读数填右边自动算补偿`
+    : `补偿 ${comp.toFixed(1)}%：拼版按此放大，缩小 ${(100 - 100 / (comp / 100)).toFixed(1)}% 后回到真实尺寸`;
+}
+
+async function exportCalibration() {
+  const spec = calibSpec();
+  const cv = drawCalibration(spec, 300);
+  const dataUrl = cv.toDataURL('image/jpeg', 0.95);
+  const base = `校准页_${spec.key}_${Math.round(spec.w)}x${Math.round(spec.h)}`;
+  if (!(window.desktop && window.desktop.printPDF) && window.AndroidBridge) {
+    toast('校准页请在电脑版导出：手机版打不了印刷 PDF');
+    return;
+  }
+  if (window.desktop && window.desktop.printPDF) {
+    const res = await window.desktop.printPDF({
+      sheets: [{ dataUrl, mmW: spec.w, mmH: spec.h }],
+      paperW: spec.w, paperH: spec.h, name: base, dir: state.exportDir || undefined
+    });
+    if (res && res.ok) toast('校准页 PDF 已保存：' + String(res.path).split('/').pop());
+    else if (res && res.reason === 'canceled') toast('已取消');
+    else toast('校准页生成失败：' + ((res && res.reason) || '未知错误'));
+    return;
+  }
+  const w = window.open('', '_blank');
+  if (!w) { toast('请允许弹出窗口后重试'); return; }
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${base}</title><style>
+    @page { size: ${spec.w}mm ${spec.h}mm; margin: 0; }
+    html,body { margin:0; padding:0; }
+    img { display:block; width:${spec.w}mm; height:${spec.h}mm; }
+  </style></head><body><img src="${dataUrl}"></body></html>`);
+  w.document.close();
+  setTimeout(() => { try { w.focus(); w.print(); } catch (e) { toast('打印失败'); } }, 350);
 }
 
 /* ============================================================
@@ -2044,6 +2245,9 @@ function syncPrintUI() {
   $('#ppCount').value = pp.count;
   $('#ppCountRow').style.display = pp.mode === 'count' ? '' : 'none';
   $('#ppScale').value = pp.scale; $('#ppScaleVal').textContent = pp.scale + '%';
+  if ($('#ppComp')) { $('#ppComp').value = pp.comp; $('#ppCompVal').textContent = (+pp.comp).toFixed(1) + '%'; }
+  buildCalibSizes();
+  updateCompHint();
   $('#ppCut').checked = pp.cut;
   $('#segOrient').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === pp.orient));
   $('#segCount').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === pp.mode));
@@ -2051,8 +2255,11 @@ function syncPrintUI() {
 }
 
 $('#ppPaper').addEventListener('change', e => {
+  const old = state.print.paper;
   state.print.paper = e.target.value;
+  if ($('#calibSize') && $('#calibSize').value === old) $('#calibSize').value = state.print.paper;
   $('#ppCustom').style.display = state.print.paper === 'custom' ? '' : 'none';
+  updateCompHint();
   schedulePreview();
 });
 $('#ppCW').addEventListener('input', e => { state.print.customW = +e.target.value || 210; schedulePreview(); });
@@ -2065,6 +2272,27 @@ $('#ppScale').addEventListener('input', e => {
   $('#ppScaleVal').textContent = state.print.scale + '%';
   schedulePreview();
 });
+if ($('#ppComp')) $('#ppComp').addEventListener('input', e => {
+  state.print.comp = Math.max(80, Math.min(130, +e.target.value || 100));
+  $('#ppCompVal').textContent = state.print.comp.toFixed(1) + '%';
+  updateCompHint();
+  schedulePreview();
+});
+if ($('#ppMeas')) $('#ppMeas').addEventListener('input', e => {
+  const v = +e.target.value;
+  if (!v || v < 10) return;
+  const Lh = calibLen(calibSpec().w);
+  const c = Math.max(80, Math.min(130, Math.round(Lh / v * 1000) / 10));
+  state.print.comp = c;
+  $('#ppComp').value = c;
+  $('#ppCompVal').textContent = c.toFixed(1) + '%';
+  updateCompHint();
+  schedulePreview();
+});
+if ($('#calibSize')) {
+  $('#calibSize').addEventListener('change', updateCompHint);
+  $('#btnCalib').addEventListener('click', exportCalibration);
+}
 $('#ppCut').addEventListener('change', e => { state.print.cut = e.target.checked; schedulePreview(); });
 $('#segOrient').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -2208,12 +2436,19 @@ window.__acs = {
         return pl ? {
           paper: state.print.paper, paperKey: pl.paperKey, pw: pl.pw, ph: pl.ph,
           cols: pl.cols, rows: pl.rows, perSheet: pl.perSheet,
-          total: pl.total, sheetsCount: pl.sheetsCount, dpi: state.print.dpi
+          total: pl.total, sheetsCount: pl.sheetsCount, dpi: state.print.dpi,
+          scale: pl.scale, comp: pl.comp, cellW: pl.cellW, cellH: pl.cellH
         } : null;
       })()
     };
   },
-  presetList() { return allPresets.map(p => ({ id: p.id, name: p.name, group: p.group })); }
+  presetList() { return allPresets.map(p => ({ id: p.id, name: p.name, group: p.group })); },
+  /** 校准页 dataURL（供控制面/自动化导出，w/h 为 mm） */
+  calibration(opts) {
+    const o = opts || {};
+    const spec = o.w ? { key: 'custom', name: o.name || 'custom', w: o.w, h: o.h } : calibSpec();
+    return { spec, url: drawCalibration(spec, o.dpi || 300).toDataURL('image/png') };
+  }
 };
 window.__studio = window.__acs;
 
