@@ -491,6 +491,7 @@
         <label class="chk-line"><input type="checkbox" id="optMarks" checked> 输出裁切标记</label>
         <label class="chk-line"><input type="checkbox" id="optBleed"> 增加 3mm 出血</label>
         <label class="chk-line"><input type="checkbox" id="optGuides" checked> 预览显示折线/安全区</label>
+        <label class="chk-line"><input type="checkbox" id="optFoldMarks"> 导出图带折痕线 + 分区标注</label>
       </div>
       <div class="btn-row">
         <button class="btn primary" id="btnExport">导出当前</button>
@@ -693,6 +694,7 @@ const state = {
   marks: true,
   bleed: false,
   guides: true,
+  foldMarks: false,      // 导出图保留折痕线 + 正面/书脊/背面 分区标注
   exportDir: null,       // null = 每次询问；字符串 = 直接写入该目录
   print: {
     paper: 'A4',         // A3 | A4 | A5 | A6 | B5 | Letter | custom
@@ -1437,6 +1439,53 @@ function drawGuides(c, bw, bh, p) {
 /* ============================================================
    导出
    ============================================================ */
+/** 导出用折痕线与分区标注：灰虚线 + 正面 / 书脊 / 背面，位置与预览完全一致 */
+function drawFoldMarks(c, bw, bh, p) {
+  const folds = p.folds || [];
+  if (!folds.length) return;
+  const mmW = physicalMM(p).w || 0;
+  if (!mmW) return;
+  const k = bw / mmW;                       // px / mm（含导出时的自动缩放）
+  const xs = folds.map(f => f * k).filter(x => x > 2 && x < bw - 2);
+  if (!xs.length) return;
+
+  c.save();
+  c.lineWidth = Math.max(1.5, k * 0.2);
+  c.strokeStyle = 'rgba(120,123,128,.95)';
+  c.setLineDash([k * 1.6, k * 1.0]);
+  for (const x of xs) {
+    c.beginPath(); c.moveTo(x, 0); c.lineTo(x, bh); c.stroke();
+  }
+  c.setLineDash([]);
+
+  const zones = [];
+  let prev = 0;
+  for (const x of xs) { zones.push([prev, x]); prev = x; }
+  zones.push([prev, bw]);
+  const names = zones.length === 3 ? ['正面', '书脊', '背面']
+    : zones.length === 2 ? ['正面', '背面'] : [];
+
+  const fsBase = Math.max(10, k * 2.4);          // 约 2.4mm 高，300dpi 印出来看得清
+  c.textBaseline = 'top';
+  c.textAlign = 'center';
+  c.lineJoin = 'round';
+  for (let i = 0; i < zones.length && i < names.length; i++) {
+    const [x0, x1] = zones[i];
+    // 窄区（如 5.5mm 书脊）自动缩小字号，而不是直接省略标注
+    const fs = Math.min(fsBase, (x1 - x0) / 3.4);
+    if (fs < 8) continue;
+    const cx = (x0 + x1) / 2, y = fs * 0.4;
+    c.font = `600 ${fs}px ${FONT_STACK}`;
+    // 白色描边垫底：深色画稿上也能看清，浅色画稿不受影响
+    c.lineWidth = Math.max(2, fs / 9);
+    c.strokeStyle = 'rgba(255,255,255,.7)';
+    c.strokeText(names[i], cx, y);
+    c.fillStyle = 'rgba(110,112,118,.95)';
+    c.fillText(names[i], cx, y);
+  }
+  c.restore();
+}
+
 function renderToBuffer(p) {
   const { w, h } = presetPixels(p);
   const side = Math.max(w, h);
@@ -1463,6 +1512,7 @@ function renderToBuffer(p) {
     c.drawImage(im.img, dx, dy, dw, dh);
   }
   drawText(c, bw, bh, p);
+  if (state.foldMarks) drawFoldMarks(c, bw, bh, p);
   return { canvas: cv, w: bw, h: bh };
 }
 
@@ -2134,6 +2184,13 @@ $('#quality').addEventListener('input', e => { state.quality = +e.target.value; 
 $('#optMarks').addEventListener('change', e => { state.marks = e.target.checked; });
 $('#optBleed').addEventListener('change', e => { state.bleed = e.target.checked; });
 $('#optGuides').addEventListener('change', e => { state.guides = e.target.checked; render(); });
+$('#optFoldMarks').addEventListener('change', e => {
+  state.foldMarks = e.target.checked;
+  if (!state.preset || !state.preset.folds) {
+    toast('当前格式没有折线（只对展开盒 / 盒套类有效）');
+  }
+  schedulePreview();
+});
 $('#btnReset').addEventListener('click', () => { state.offsetX = state.offsetY = 0; state.zoom = 100; $('#zoom').value = 100; $('#zoomVal').textContent = '100%'; render(); });
 
 /* ---------- 右栏分区折叠 ---------- */
@@ -2453,6 +2510,7 @@ window.__acs = {
       checked: [...state.checked],
       fmt: state.fmt,
       guides: state.guides,
+      foldMarks: state.foldMarks,
       fill: state.fill,
       textOn: state.text.on,
       layout: effectiveLayout(),
@@ -2538,7 +2596,7 @@ if (window.desktop && window.desktop.onMenu) {
           if (!state.preset) { toast('请先选择格式'); break; }
           if (!currentImageObj()) { toast('请先上传图片'); break; }
           const mm = physicalMM(state.preset);
-          const clean = renderToBuffer(state.preset);   // 不含辅助线
+          const clean = renderToBuffer(state.preset);   // 不含预览辅助线，仅按「导出图带折痕线」决定是否画折痕
           const res = await window.desktop.printPDF({
             dataUrl: clean.canvas.toDataURL('image/jpeg', 0.95),
             name: state.preset.name, mmW: mm.w, mmH: mm.h
