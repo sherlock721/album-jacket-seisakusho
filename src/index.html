@@ -1501,9 +1501,9 @@ function printPDF(p, cv) {
   const url = cv.toDataURL('image/jpeg', 0.94);
   const marks = state.marks ? `
     <svg class="mk" viewBox="0 0 100 100" preserveAspectRatio="none">
-      <g stroke="#000" stroke-width="0.25" fill="none">
-        <path d="M0,3 L6,3 M3,0 L3,6"/><path d="M100,3 L94,3 M97,0 L97,6"/>
-        <path d="M0,97 L6,97 M3,100 L3,94"/><path d="M100,97 L94,97 M97,100 L97,94"/>
+      <g stroke="#000" stroke-width="0.45" fill="none">
+        <path d="M0,2.6 L8,2.6 M2.6,0 L2.6,8"/><path d="M100,2.6 L92,2.6 M97.4,0 L97.4,8"/>
+        <path d="M0,97.4 L8,97.4 M2.6,100 L2.6,92"/><path d="M100,97.4 L92,97.4 M97.4,100 L97.4,92"/>
       </g></svg>` : '';
   const w = window.open('', '_blank');
   if (!w) { toast('请允许弹出窗口后重试'); return; }
@@ -1596,20 +1596,28 @@ function sheetDpi(plan, prefer) {
   return 120;
 }
 
-function drawCutMarks(c, x, y, w, h, dpi, gapPx) {
+/** 裁切角标：room 为该格四边朝外可用的像素空间（间距一半，或到纸边的页边距） */
+function drawCutMarks(c, x, y, w, h, dpi, room) {
   const mm = v => v / 25.4 * dpi;
-  const off = mm(0.6);
-  // 裁切线长度受间距约束，避免压到相邻封面；间距足够时给足 4mm
-  const len = Math.max(mm(0.8), Math.min(mm(4), (gapPx || mm(8)) / 2 - off));
+  const off = mm(0.5);      // 离裁切线的小缺口，避免墨迹压到成品
+  const maxLen = mm(5);
+  const rm = room || {};
+  // 外侧有页边距时给满 5mm；格与格之间只占满半个间距，两侧角标接起来就是一条通线
+  const lenFor = r => Math.max(mm(1.2), Math.min(maxLen, Math.max(0, (r || 0) - off)));
+  const lx = lenFor(rm.l), rx = lenFor(rm.r), ty = lenFor(rm.t), by = lenFor(rm.b);
   c.save();
   c.strokeStyle = '#000000';
-  c.lineWidth = Math.max(1, Math.round(mm(0.35)));
+  c.lineCap = 'butt';
+  c.lineWidth = Math.max(2, Math.round(mm(0.45)));
   // 方向朝外：左列向左、右列向右、上行向上、下行向下，角标才落在成品外
-  const corners = [[x, y, -1, -1], [x + w, y, 1, -1], [x, y + h, -1, 1], [x + w, y + h, 1, 1]];
-  for (const [cx, cy, sx, sy] of corners) {
+  const corners = [
+    [x, y, -1, -1, lx, ty], [x + w, y, 1, -1, rx, ty],
+    [x, y + h, -1, 1, lx, by], [x + w, y + h, 1, 1, rx, by]
+  ];
+  for (const [cx, cy, sx, sy, lh, lv] of corners) {
     c.beginPath();
-    c.moveTo(cx + sx * off, cy); c.lineTo(cx + sx * (off + len), cy);
-    c.moveTo(cx, cy + sy * off); c.lineTo(cx, cy + sy * (off + len));
+    c.moveTo(cx + sx * off, cy); c.lineTo(cx + sx * (off + lh), cy);
+    c.moveTo(cx, cy + sy * off); c.lineTo(cx, cy + sy * (off + lv));
     c.stroke();
   }
   c.restore();
@@ -1645,7 +1653,15 @@ function drawSheet(plan, sheetIndex, coverCanvas, dpi, opts) {
     const y = Math.round(oy + r * (ch + gp));
     const w = Math.round(cw), hgt = Math.round(ch);
     c.drawImage(coverCanvas, x, y, w, hgt);
-    if (state.print.cut) drawCutMarks(c, x, y, w, hgt, dpi, gp);
+    if (state.print.cut) {
+      // 块的最外一圈有页边距可用，中间格只占半个间距
+      drawCutMarks(c, x, y, w, hgt, dpi, {
+        l: col === 0 ? ox : gp / 2,
+        r: col === cols - 1 ? W - (x + w) : gp / 2,
+        t: r === 0 ? oy : gp / 2,
+        b: r === usedRows - 1 ? H - (y + hgt) : gp / 2
+      });
+    }
     if (opts && opts.outline) {
       c.save();
       c.strokeStyle = 'rgba(226,84,63,.75)';
@@ -1713,7 +1729,8 @@ function renderSheetPreview() {
     `单格输出 <b>${plan.cellW.toFixed(1)} × ${plan.cellH.toFixed(1)} mm</b>` +
       (Math.abs(plan.comp - 1) > 0.0005 ? `　<span class="tip">含打印补偿 ${(plan.comp * 100).toFixed(1)}%</span>` : '') + `<br>` +
     `每张 <b>${plan.cols} 列 × ${plan.rows} 行 = ${n} 个</b>，共 <b>${plan.total}</b> 个${extra}` +
-    `<br><span class="tip">红色虚线为裁切位置（仅预览显示），导出图带黑色角标</span>`;
+    `<br><span class="tip">红色虚线为裁切位置（仅预览显示）；` +
+    (state.print.cut ? '导出图带黑色角标，角标最长 5mm</span>' : '<b>导出图不带角标（裁切线已关闭）</b></span>');
 }
 
 /* ---- 导出拼版 ---- */
@@ -1748,13 +1765,20 @@ async function exportSheet(kind) {
     // 浏览器兜底：打开打印窗口，页面尺寸跟随所选纸张
     const w = window.open('', '_blank');
     if (!w) { toast('请允许弹出窗口后重试'); return; }
+    // 多页拼版必须逐张输出，否则只会打印第一页
+    const imgs = sheets.map(s => `<img src="${s.toDataURL('image/jpeg', 0.94)}">`).join('');
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${base}</title><style>
       @page { size: ${plan.pw}mm ${plan.ph}mm; margin: 0; }
       html,body { margin:0; padding:0; }
-      img { display:block; width:${plan.pw}mm; height:${plan.ph}mm; }
-    </style></head><body><img src="${sheets[0].toDataURL('image/jpeg', 0.94)}"></body></html>`);
+      img { display:block; width:${plan.pw}mm; height:${plan.ph}mm; page-break-after:always; }
+      img:last-child { page-break-after:auto; }
+    </style></head><body>${imgs}</body></html>`);
     w.document.close();
-    setTimeout(() => { try { w.focus(); w.print(); } catch (e) { toast('打印失败'); } }, 350);
+    setTimeout(() => {
+      try { w.focus(); w.print(); } catch (e) { toast('打印失败'); }
+      if (sheets.length > 1) toast(`共 ${sheets.length} 页；打印对话框里请把「缩放」设为 100%「实际大小」`);
+      else toast('打印对话框里请把「缩放」设为 100%「实际大小」');
+    }, 350);
     return;
   }
 
