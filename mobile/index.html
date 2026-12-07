@@ -690,6 +690,7 @@
         </div>
       </div>
       <label class="chk-line"><input type="checkbox" id="ppCut" checked> 输出裁切线</label>
+      <label class="chk-line"><input type="checkbox" id="ppGuide"> 导出图带裁切虚线（淡灰）</label>
 
       <div class="btn-row" style="margin-top:12px">
         <button class="btn primary" id="btnSheet">导出拼版</button>
@@ -874,7 +875,8 @@ const state = {
     scale: 100,          // 封面缩放 %
     comp: 100,           // 打印补偿 %：驱动会缩图时填 >100，抵消「适合页面」的等比缩小
     dpi: 300,            // 拼版输出精度
-    cut: true            // 裁切线
+    cut: true,           // 裁切线
+    guide: false         // 导出图保留裁切虚线（淡灰）
   }
 };
 
@@ -1832,9 +1834,10 @@ function drawSheet(plan, sheetIndex, coverCanvas, dpi, opts) {
       });
     }
     if (opts && opts.outline) {
+      // 预览用红色；导出可选淡灰，方便看清裁切位置又不喧宾夺主
       c.save();
-      c.strokeStyle = 'rgba(226,84,63,.75)';
-      c.lineWidth = Math.max(1, dpi / 150);
+      c.strokeStyle = opts.outlineColor || 'rgba(226,84,63,.75)';
+      c.lineWidth = Math.max(1, dpi / 120);
       c.setLineDash([dpi / 22, dpi / 30]);
       c.strokeRect(x + 0.5, y + 0.5, w - 1, hgt - 1);
       c.restore();
@@ -1898,7 +1901,8 @@ function renderSheetPreview() {
     `单格输出 <b>${plan.cellW.toFixed(1)} × ${plan.cellH.toFixed(1)} mm</b>` +
       (Math.abs(plan.comp - 1) > 0.0005 ? `　<span class="tip">含打印补偿 ${(plan.comp * 100).toFixed(1)}%</span>` : '') + `<br>` +
     `每张 <b>${plan.cols} 列 × ${plan.rows} 行 = ${n} 个</b>，共 <b>${plan.total}</b> 个${extra}` +
-    `<br><span class="tip">红色虚线为裁切位置（仅预览显示）；` +
+    `<br><span class="tip">红色虚线为裁切位置` +
+    (state.print.guide ? '，导出图以<b style="color:#9a9c9f">淡灰虚线</b>保留' : '（仅预览显示，导出图不含虚线）') + '；' +
     (state.print.cut ? '导出图带黑色角标，角标最长 5mm</span>' : '<b>导出图不带角标（裁切线已关闭）</b></span>');
 }
 
@@ -1914,8 +1918,10 @@ async function exportSheet(kind) {
 
   const cover = renderToBuffer(state.preset);
   const dpi = sheetDpi(plan, +state.print.dpi);
+  // 勾了「导出裁切虚线」时，PNG / JPG / PDF 三条路径统一走淡灰虚线
+  const sheetOpts = state.print.guide ? { outline: true, outlineColor: 'rgba(120,123,128,.95)' } : null;
   const sheets = [];
-  for (let i = 0; i < plan.sheetsCount; i++) sheets.push(drawSheet(plan, i, cover.canvas, dpi));
+  for (let i = 0; i < plan.sheetsCount; i++) sheets.push(drawSheet(plan, i, cover.canvas, dpi, sheetOpts));
 
   const base = `${safeName(state.preset.name)}_${plan.paperKey}_${plan.cols}x${plan.rows}`;
 
@@ -2442,6 +2448,7 @@ function syncPrintUI() {
   buildCalibSizes();
   updateCompHint();
   $('#ppCut').checked = pp.cut;
+  $('#ppGuide').checked = !!pp.guide;
   $('#segOrient').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === pp.orient));
   $('#segCount').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === pp.mode));
   $('#segDpi').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === pp.dpi));
@@ -2487,6 +2494,7 @@ if ($('#calibSize')) {
   $('#btnCalib').addEventListener('click', exportCalibration);
 }
 $('#ppCut').addEventListener('change', e => { state.print.cut = e.target.checked; schedulePreview(); });
+$('#ppGuide').addEventListener('change', e => { state.print.guide = e.target.checked; schedulePreview(); });
 $('#segOrient').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   state.print.orient = b.dataset.v;
