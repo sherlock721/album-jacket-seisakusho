@@ -596,9 +596,9 @@
       <div class="f">
         <label>印刷选项</label>
         <label class="chk-line"><input type="checkbox" id="optMarks" checked> 输出裁切标记</label>
-        <label class="chk-line"><input type="checkbox" id="optBleed"> 增加 3mm 出血</label>
+        <label class="chk-line"><input type="checkbox" id="optBleed"> 画面出血 <input type="number" id="optBleedMM" value="3" min="0" max="20" step="0.5" style="width:52px"> mm</label>
         <label class="chk-line"><input type="checkbox" id="optGuides" checked> 预览显示折线 / 安全区</label>
-        <label class="chk-line"><input type="checkbox" id="optFoldMarks"> 导出图带折痕线 + 分区标注</label>
+        <label class="chk-line"><input type="checkbox" id="optFoldMarks"> 导出图带折痕线 + 分区标注（写在裁切线外）</label>
       </div>
 
       <div class="btn-row" style="margin-bottom:9px">
@@ -656,6 +656,9 @@
           <input type="number" id="ppGap" value="5" min="0" max="40" step="1">
         </div>
       </div>
+      <label class="chk-line"><input type="checkbox" id="ppBleed">
+        画面出血 <input type="number" id="ppBleedMM" value="3" min="0" max="20" step="0.5" style="width:52px"> mm
+      </label>
       <div class="f">
         <label>复制份数</label>
         <div class="seg" id="segCount">

@@ -489,9 +489,9 @@
       <div class="field">
         <label>印刷选项</label>
         <label class="chk-line"><input type="checkbox" id="optMarks" checked> 输出裁切标记</label>
-        <label class="chk-line"><input type="checkbox" id="optBleed"> 增加 3mm 出血</label>
+        <label class="chk-line"><input type="checkbox" id="optBleed"> 画面出血 <input type="number" id="optBleedMM" value="3" min="0" max="20" step="0.5" style="width:52px"> mm</label>
         <label class="chk-line"><input type="checkbox" id="optGuides" checked> 预览显示折线/安全区</label>
-        <label class="chk-line"><input type="checkbox" id="optFoldMarks"> 导出图带折痕线 + 分区标注</label>
+        <label class="chk-line"><input type="checkbox" id="optFoldMarks"> 导出图带折痕线 + 分区标注（写在裁切线外）</label>
       </div>
       <div class="btn-row">
         <button class="btn primary" id="btnExport">导出当前</button>
@@ -538,6 +538,10 @@
           <input type="number" id="ppGap" value="5" min="0" max="40" step="1">
         </div>
       </div>
+      <label class="chk-line"><input type="checkbox" id="ppBleed">
+        画面出血 <input type="number" id="ppBleedMM" value="3" min="0" max="20" step="0.5" style="width:52px"> mm
+      </label>
+      <div class="tip" style="margin:-2px 0 6px">画面延伸出裁切线，裁切偏 1~2mm 也不露白边；出血最多吃到格间距，不会压到邻格成品。</div>
       <div class="field">
         <label>复制份数</label>
         <div class="seg" id="segCount">
@@ -693,6 +697,7 @@ const state = {
   quality: 92,
   marks: true,
   bleed: false,
+  bleedMM: 3,            // 出血毫米：画面延伸出裁切线，裁切偏一点也不会露白边
   guides: true,
   foldMarks: false,      // 导出图保留折痕线 + 正面/书脊/背面 分区标注
   exportDir: null,       // null = 每次询问；字符串 = 直接写入该目录
@@ -1439,7 +1444,7 @@ function drawGuides(c, bw, bh, p) {
 /* ============================================================
    导出
    ============================================================ */
-/** 导出用折痕线与分区标注：灰虚线 + 正面 / 书脊 / 背面，位置与预览完全一致 */
+/** 导出用折痕线：灰虚线标出折位（分区文字画在成品之外，见 drawZoneLabels） */
 function drawFoldMarks(c, bw, bh, p) {
   const folds = p.folds || [];
   if (!folds.length) return;
@@ -1456,47 +1461,64 @@ function drawFoldMarks(c, bw, bh, p) {
   for (const x of xs) {
     c.beginPath(); c.moveTo(x, 0); c.lineTo(x, bh); c.stroke();
   }
-  c.setLineDash([]);
+  c.restore();
+}
 
+/**
+ * 分区标注（正面 / 书脊 / 背面）：整版只在页边距里写一行（贴第一行上方，上方不够就写下方），
+ * 供整张纸的每一列共用，绝不压到画面上（含出血带）。
+ */
+function drawZoneLabels(c, p, x, w, baseY, dpi) {
+  const folds = (p && p.folds) || [];
+  if (folds.length < 2) return;
+  const px = mm => mm / 25.4 * dpi;
+  const mmW = physicalMM(p).w || 0;
+  if (!mmW) return;
+  const k = w / mmW;
+  const xs = folds.map(f => f * k);
   const zones = [];
   let prev = 0;
-  for (const x of xs) { zones.push([prev, x]); prev = x; }
-  zones.push([prev, bw]);
+  for (const fx of xs) { zones.push([prev, fx]); prev = fx; }
+  zones.push([prev, w]);
   const names = zones.length === 3 ? ['正面', '书脊', '背面']
     : zones.length === 2 ? ['正面', '背面'] : [];
+  if (!names.length) return;
 
-  const fsBase = Math.max(10, k * 2.4);          // 约 2.4mm 高，300dpi 印出来看得清
-  c.textBaseline = 'top';
+  const fsMax = px(2.6);
+  c.save();
   c.textAlign = 'center';
-  c.lineJoin = 'round';
+  c.textBaseline = 'alphabetic';
+  c.fillStyle = 'rgba(74,76,82,.95)';
   for (let i = 0; i < zones.length && i < names.length; i++) {
     const [x0, x1] = zones[i];
-    // 窄区（如 5.5mm 书脊）自动缩小字号，而不是直接省略标注
-    const fs = Math.min(fsBase, (x1 - x0) / 3.4);
-    if (fs < 8) continue;
-    const cx = (x0 + x1) / 2, y = fs * 0.4;
+    const fs = Math.min(fsMax, (x1 - x0) / 3.2);   // 窄区（如 5.5mm 书脊）自动缩字号
+    if (fs < px(1.5)) continue;
     c.font = `600 ${fs}px ${FONT_STACK}`;
-    // 白色描边垫底：深色画稿上也能看清，浅色画稿不受影响
-    c.lineWidth = Math.max(2, fs / 9);
-    c.strokeStyle = 'rgba(255,255,255,.7)';
-    c.strokeText(names[i], cx, y);
-    c.fillStyle = 'rgba(110,112,118,.95)';
-    c.fillText(names[i], cx, y);
+    c.fillText(names[i], x + (x0 + x1) / 2, baseY);
   }
   c.restore();
 }
 
-function renderToBuffer(p) {
+/**
+ * 渲染一张成品图。opts.bleedMM > 0 时，画布四边各多出该宽度的出血带：
+ * 画面按成品边线为锚点向外延伸，裁切偏 1~2mm 也不会露出白边；成品区构图与预览完全一致。
+ */
+function renderToBuffer(p, opts) {
   const { w, h } = presetPixels(p);
   const side = Math.max(w, h);
   let scale = 1;
   if (side > MAX_SIDE || w * h > MAX_PIXELS) scale = Math.min(MAX_SIDE / side, Math.sqrt(MAX_PIXELS / (w * h)));
   const bw = Math.max(1, Math.round(w * scale)), bh = Math.max(1, Math.round(h * scale));
 
+  const mmW = physicalMM(p).w || 1;
+  const bmm = Math.max(0, Math.min(20, +(opts && opts.bleedMM) || 0));
+  const pb = bmm ? Math.max(0, Math.round(bw * bmm / mmW)) : 0;
+  const ew = bw + pb * 2, eh = bh + pb * 2;
+
   const cv = document.createElement('canvas');
-  cv.width = bw; cv.height = bh;
+  cv.width = ew; cv.height = eh;
   const c = cv.getContext('2d');
-  c.fillStyle = state.bg; c.fillRect(0, 0, bw, bh);
+  c.fillStyle = state.bg; c.fillRect(0, 0, ew, eh);
   const im = currentImageObj();
   if (im) {
     const iw = im.img.width, ih = im.img.height;
@@ -1508,12 +1530,30 @@ function renderToBuffer(p) {
     if (av.includes('l')) dx = 0; else if (av.includes('r')) dx = bw - dw;
     if (av.startsWith('t')) dy = 0; else if (av.startsWith('b')) dy = bh - dh;
     dx += state.offsetX * bw; dy += state.offsetY * bh;
+    const paint = () => c.drawImage(im.img, pb + dx, pb + dy, dw, dh);
     c.imageSmoothingQuality = 'high';
-    c.drawImage(im.img, dx, dy, dw, dh);
+    if (pb) {
+      // 出血带：同一构图以成品四边为锚点放大后画出，接缝正好落在成品边线上，
+      // 再把精确构图铺回成品区盖住，保证成品视觉与预览一致
+      const rx = (bw + pb) / bw, ry = (bh + pb) / bh;
+      const edge = (ax, ay, sx, sy) => {
+        c.save(); c.translate(ax, ay); c.scale(sx, sy); c.translate(-ax, -ay);
+        paint(); c.restore();
+      };
+      const cxm = pb + bw / 2, cym = pb + bh / 2;
+      edge(pb + bw, cym, rx, 1);      // 右
+      edge(pb, cym, rx, 1);           // 左
+      edge(cxm, pb, 1, ry);           // 上
+      edge(cxm, pb + bh, 1, ry);      // 下
+    }
+    paint();
   }
+  c.save();
+  c.translate(pb, pb);
   drawText(c, bw, bh, p);
   if (state.foldMarks) drawFoldMarks(c, bw, bh, p);
-  return { canvas: cv, w: bw, h: bh };
+  c.restore();
+  return { canvas: cv, w: ew, h: eh, trimW: bw, trimH: bh, pad: pb, bleedMM: bmm };
 }
 
 async function download(blob, filename, dir) {
@@ -1533,9 +1573,29 @@ async function download(blob, filename, dir) {
 }
 function safeName(s) { return (s || 'cover').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60); }
 
+/** 当前出血宽度（mm，0 = 关闭）：画面延伸出裁切线，裁切偏一点也不露白边 */
+function bleedMMNow() {
+  return state.bleed ? Math.max(0, Math.min(20, +state.bleedMM || 0)) : 0;
+}
+
+/** 出血开关/宽度在「印刷选项」与「打印排版」两处控件间同步 */
+function syncBleedUI() {
+  [['#optBleed', '#optBleedMM'], ['#ppBleed', '#ppBleedMM']].forEach(([cb, num]) => {
+    const a = $(cb), b = $(num);
+    if (a) a.checked = !!state.bleed;
+    if (b) b.value = state.bleedMM;
+  });
+}
+function setBleed(on, mm) {
+  if (on !== undefined) state.bleed = !!on;
+  if (mm !== undefined) state.bleedMM = Math.max(0, Math.min(20, +mm || 0));
+  syncBleedUI();
+  schedulePreview();
+}
+
 function exportOne(p, fmt, dir) {
   return new Promise(resolve => {
-    const { canvas: cv, w, h } = renderToBuffer(p);
+    const { canvas: cv, w, h } = renderToBuffer(p, { bleedMM: bleedMMNow() });
     if (fmt === 'pdf') { printPDF(p, cv); resolve(); return; }
     const mime = fmt === 'jpg' ? 'image/jpeg' : 'image/png';
     cv.toBlob(async blob => {
@@ -1548,23 +1608,33 @@ function exportOne(p, fmt, dir) {
 
 function printPDF(p, cv) {
   const mm = physicalMM(p);
-  const bleed = state.bleed ? 3 : 0;
+  const bleed = state.bleed ? bleedMMNow() : 0;
   const wmm = mm.w + bleed * 2, hmm = mm.h + bleed * 2;
   const url = cv.toDataURL('image/jpeg', 0.94);
-  const marks = state.marks ? `
+  // 裁切角标：有出血时贴在成品线外侧（落在出血带里）；无出血时按老样式贴在纸角
+  const off = 0.5, len = Math.min(2.6, Math.max(0.8, bleed - off - 0.2));
+  const marks = !state.marks ? '' : bleed > 1 ? `
+    <svg class="mk" viewBox="0 0 ${wmm} ${hmm}" preserveAspectRatio="none">
+      <g stroke="#000" stroke-width="0.25" fill="none">
+        <path d="M${bleed - off - len},${bleed} L${bleed - off},${bleed} M${bleed},${bleed - off - len} L${bleed},${bleed - off}"/>
+        <path d="M${wmm - bleed + off},${bleed} L${wmm - bleed + off + len},${bleed} M${wmm - bleed},${bleed - off - len} L${wmm - bleed},${bleed - off}"/>
+        <path d="M${bleed - off - len},${hmm - bleed} L${bleed - off},${hmm - bleed} M${bleed},${hmm - bleed + off} L${bleed},${hmm - bleed + off + len}"/>
+        <path d="M${wmm - bleed + off},${hmm - bleed} L${wmm - bleed + off + len},${hmm - bleed} M${wmm - bleed},${hmm - bleed + off} L${wmm - bleed},${hmm - bleed + off + len}"/>
+      </g>
+    </svg>` : `
     <svg class="mk" viewBox="0 0 100 100" preserveAspectRatio="none">
       <g stroke="#000" stroke-width="0.45" fill="none">
         <path d="M0,2.6 L8,2.6 M2.6,0 L2.6,8"/><path d="M100,2.6 L92,2.6 M97.4,0 L97.4,8"/>
         <path d="M0,97.4 L8,97.4 M2.6,100 L2.6,92"/><path d="M100,97.4 L92,97.4 M97.4,100 L97.4,92"/>
-      </g></svg>` : '';
+      </g></svg>`;
   const w = window.open('', '_blank');
   if (!w) { toast('请允许弹出窗口后重试'); return; }
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${p.name}</title><style>
     @page { size: ${wmm}mm ${hmm}mm; margin: 0; }
     html,body { margin:0; padding:0; }
     .box { position:relative; width:${wmm}mm; height:${hmm}mm; overflow:hidden; }
-    .box img { position:absolute; left:${bleed}mm; top:${bleed}mm; width:${mm.w}mm; height:${mm.h}mm; display:block; }
-    svg.mk { position:absolute; inset:0; width:100%; height:100%; }
+    .box img { position:absolute; left:0; top:0; width:${wmm}mm; height:${hmm}mm; display:block; }
+    svg.mk { position:absolute; left:0; top:0; width:100%; height:100%; }
   </style></head><body><div class="box"><img src="${url}">${marks}</div></body></html>`);
   w.document.close();
   setTimeout(() => { try { w.focus(); w.print(); } catch (e) { toast('打印失败'); } }, 350);
@@ -1676,7 +1746,7 @@ function drawCutMarks(c, x, y, w, h, dpi, room) {
 }
 
 /** 生成第 sheetIndex 页拼版画布；opts.outline 只在预览时标注裁切边界 */
-function drawSheet(plan, sheetIndex, coverCanvas, dpi, opts) {
+function drawSheet(plan, sheetIndex, cover, dpi, opts) {
   const px = mm => mm / 25.4 * dpi;
   const W = Math.max(1, Math.round(px(plan.pw)));
   const H = Math.max(1, Math.round(px(plan.ph)));
@@ -1698,13 +1768,30 @@ function drawSheet(plan, sheetIndex, coverCanvas, dpi, opts) {
   const ox = Math.max(px(plan.margin), Math.round((W - blockW) / 2));
   const oy = Math.max(px(plan.margin), Math.round((H - blockH) / 2));
 
+  // 封面画布带出血时，四边各多出 pad 像素，按成品宽度换算到本页的 px
+  const padX = cover.pad ? cover.pad * (cw / cover.trimW) : 0;
+  const padY = cover.pad ? cover.pad * (ch / cover.trimH) : 0;
+  // 出血最多吃到格间留白为止，绝不盖住邻格的成品区
+  const capX = Math.min(padX, gp), capY = Math.min(padY, gp);
+
   c.imageSmoothingQuality = 'high';
   for (let i = 0; i < n; i++) {
     const r = Math.floor(i / cols), col = i % cols;
     const x = Math.round(ox + col * (cw + gp));
     const y = Math.round(oy + r * (ch + gp));
     const w = Math.round(cw), hgt = Math.round(ch);
-    c.drawImage(coverCanvas, x, y, w, hgt);
+    if (padX > 0.5 || padY > 0.5) {
+      c.save();
+      if (capX < padX || capY < padY) {
+        c.beginPath();
+        c.rect(x - capX, y - capY, w + capX * 2, hgt + capY * 2);
+        c.clip();
+      }
+      c.drawImage(cover.canvas, x - padX, y - padY, w + padX * 2, hgt + padY * 2);
+      c.restore();
+    } else {
+      c.drawImage(cover.canvas, x, y, w, hgt);
+    }
     if (state.print.cut) {
       // 块的最外一圈有页边距可用，中间格只占半个间距
       drawCutMarks(c, x, y, w, hgt, dpi, {
@@ -1722,6 +1809,18 @@ function drawSheet(plan, sheetIndex, coverCanvas, dpi, opts) {
       c.setLineDash([dpi / 22, dpi / 30]);
       c.strokeRect(x + 0.5, y + 0.5, w - 1, hgt - 1);
       c.restore();
+    }
+  }
+  // 分区标注：整版只在页边距写一行（第一行上方；上方被出血吃掉就写下方），不重复、不压画面
+  if (state.foldMarks) {
+    const need = px(3.6);
+    const roomTop = oy - padY, roomBottom = H - (oy + blockH) - padY;
+    const baseY = roomTop >= need ? oy - padY - px(1.0)
+      : roomBottom >= need ? oy + blockH + padY + px(3.0) : null;
+    if (baseY !== null) {
+      for (let col = 0; col < cols; col++) {
+        drawZoneLabels(c, state.preset, Math.round(ox + col * (cw + gp)), Math.round(cw), Math.round(baseY), dpi);
+      }
     }
   }
   return cv;
@@ -1763,9 +1862,9 @@ function renderSheetPreview() {
     return;
   }
 
-  const cover = renderToBuffer(state.preset);
+  const cover = renderToBuffer(state.preset, { bleedMM: bleedMMNow() });
   const dpi = cv.width / (plan.pw / 25.4);
-  const d = drawSheet(plan, 0, cover.canvas, dpi, { outline: true });
+  const d = drawSheet(plan, 0, cover, dpi, { outline: true });
   c.drawImage(d, 0, 0);
 
   // 纸面边界
@@ -1784,7 +1883,11 @@ function renderSheetPreview() {
     `每张 <b>${plan.cols} 列 × ${plan.rows} 行 = ${n} 个</b>，共 <b>${plan.total}</b> 个${extra}` +
     `<br><span class="tip">红色虚线为裁切位置` +
     (state.print.guide ? '，导出图以<b style="color:#9a9c9f">淡灰虚线</b>保留' : '（仅预览显示，导出图不含虚线）') + '；' +
-    (state.print.cut ? '导出图带黑色角标，角标最长 5mm</span>' : '<b>导出图不带角标（裁切线已关闭）</b></span>');
+    (state.print.cut ? '导出图带黑色角标，角标最长 5mm</span>' : '<b>导出图不带角标（裁切线已关闭）</b></span>') +
+    (bleedMMNow() ? `<br><span class="tip">画面出血 <b>${bleedMMNow()}mm</b>：画面已延伸出裁切线` +
+      (plan.gap >= bleedMMNow() ? '，裁切偏一点也不露白边' : `，但格间距只有 ${plan.gap}mm，超出的部分被截掉`) + '</span>' : '') +
+    (state.foldMarks ? '<br><span class="tip">分区标注写在页边距里，不压画面' +
+      (plan.margin < 3.6 + bleedMMNow() ? '（页边距不足，会自动写到下方或省略）' : '') + '</span>' : '');
 }
 
 /* ---- 导出拼版 ---- */
@@ -1797,12 +1900,12 @@ async function exportSheet(kind) {
   toast(`正在生成拼版（${plan.sheetsCount} 页）…`);
   await new Promise(r => setTimeout(r, 60));
 
-  const cover = renderToBuffer(state.preset);
+  const cover = renderToBuffer(state.preset, { bleedMM: bleedMMNow() });
   const dpi = sheetDpi(plan, +state.print.dpi);
   // 勾了「导出裁切虚线」时，PNG / JPG / PDF 三条路径统一走淡灰虚线
   const sheetOpts = state.print.guide ? { outline: true, outlineColor: 'rgba(120,123,128,.95)' } : null;
   const sheets = [];
-  for (let i = 0; i < plan.sheetsCount; i++) sheets.push(drawSheet(plan, i, cover.canvas, dpi, sheetOpts));
+  for (let i = 0; i < plan.sheetsCount; i++) sheets.push(drawSheet(plan, i, cover, dpi, sheetOpts));
 
   const base = `${safeName(state.preset.name)}_${plan.paperKey}_${plan.cols}x${plan.rows}`;
 
@@ -2182,7 +2285,12 @@ $('#tBar').addEventListener('change', e => { state.text.bar = e.target.checked; 
 $('#tShadow').addEventListener('change', e => { state.text.shadow = e.target.checked; render(); });
 $('#quality').addEventListener('input', e => { state.quality = +e.target.value; $('#qVal').textContent = e.target.value; });
 $('#optMarks').addEventListener('change', e => { state.marks = e.target.checked; });
-$('#optBleed').addEventListener('change', e => { state.bleed = e.target.checked; });
+$('#optBleed').addEventListener('change', e => setBleed(e.target.checked));
+['#optBleedMM', '#ppBleedMM'].forEach(s => {
+  const el = $(s);
+  if (el) el.addEventListener('input', e => setBleed(undefined, e.target.value));
+});
+if ($('#ppBleed')) $('#ppBleed').addEventListener('change', e => setBleed(e.target.checked));
 $('#optGuides').addEventListener('change', e => { state.guides = e.target.checked; render(); });
 $('#optFoldMarks').addEventListener('change', e => {
   state.foldMarks = e.target.checked;
@@ -2337,6 +2445,7 @@ function syncPrintUI() {
   updateCompHint();
   $('#ppCut').checked = pp.cut;
   $('#ppGuide').checked = !!pp.guide;
+  syncBleedUI();
   $('#segOrient').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === pp.orient));
   $('#segCount').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === pp.mode));
   $('#segDpi').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === pp.dpi));
@@ -2473,6 +2582,7 @@ window.__acs = {
     return 'ok';
   },
   setGuides(v) { state.guides = !!v; $('#optGuides').checked = state.guides; render(); },
+  setBleed(on, mm) { setBleed(on === undefined ? undefined : !!on, mm === undefined ? undefined : +mm); return { bleed: state.bleed, bleedMM: state.bleedMM }; },
   setFill(v) { state.fill = v; $('#segFill').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); render(); },
   setTextOn(v) { state.text.on = !!v; $('#textOn').checked = state.text.on; render(); },
   setText(v) { Object.assign(state.text, v || {}); syncTextInputs(); render(); },
@@ -2489,8 +2599,8 @@ window.__acs = {
   sheetCanvas(sheetIndex, dpi) {
     if (!state.preset) return null;
     const plan = planImposition(state.preset);
-    const cover = renderToBuffer(state.preset);
-    return drawSheet(plan, sheetIndex || 0, cover.canvas, dpi || sheetDpi(plan, +state.print.dpi));
+    const cover = renderToBuffer(state.preset, { bleedMM: bleedMMNow() });
+    return drawSheet(plan, sheetIndex || 0, cover, dpi || sheetDpi(plan, +state.print.dpi));
   },
   setPrint(opts) {
     Object.assign(state.print, opts || {});
@@ -2511,6 +2621,8 @@ window.__acs = {
       fmt: state.fmt,
       guides: state.guides,
       foldMarks: state.foldMarks,
+      bleed: state.bleed,
+      bleedMM: state.bleedMM,
       fill: state.fill,
       textOn: state.text.on,
       layout: effectiveLayout(),
@@ -2596,10 +2708,11 @@ if (window.desktop && window.desktop.onMenu) {
           if (!state.preset) { toast('请先选择格式'); break; }
           if (!currentImageObj()) { toast('请先上传图片'); break; }
           const mm = physicalMM(state.preset);
-          const clean = renderToBuffer(state.preset);   // 不含预览辅助线，仅按「导出图带折痕线」决定是否画折痕
+          const b = bleedMMNow();
+          const clean = renderToBuffer(state.preset, { bleedMM: b });   // 不含预览辅助线，仅按「导出图带折痕线」决定是否画折痕
           const res = await window.desktop.printPDF({
             dataUrl: clean.canvas.toDataURL('image/jpeg', 0.95),
-            name: state.preset.name, mmW: mm.w, mmH: mm.h
+            name: state.preset.name, mmW: mm.w + b * 2, mmH: mm.h + b * 2
           });
           if (res && res.ok) toast('PDF 已保存');
           else if (res && res.reason === 'canceled') toast('已取消');
