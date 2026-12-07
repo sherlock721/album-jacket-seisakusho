@@ -1669,9 +1669,7 @@ function planImposition(p) {
   const k = Math.max(10, Math.min(400, +cfg.scale || 100)) / 100;
   const comp = Math.max(80, Math.min(130, +cfg.comp || 100)) / 100;   // 打印补偿
   const cellW = mm.w * k * comp, cellH = mm.h * k * comp;
-  // 折痕分区标注要写在页边距里，额外多留 4mm，免得字贴着纸边被打印机切掉
-  const foldLabelPad = (state.foldMarks && (p.folds || []).length >= 2) ? 4 : 0;
-  const margin = Math.max(0, +cfg.margin || 0) + foldLabelPad;
+  const margin = Math.max(0, +cfg.margin || 0);
   const gap = Math.max(0, +cfg.gap || 0);
 
   const fit = (pw, ph) => {
@@ -1888,8 +1886,8 @@ function renderSheetPreview() {
     (state.print.cut ? '导出图带黑色角标，角标最长 5mm</span>' : '<b>导出图不带角标（裁切线已关闭）</b></span>') +
     (bleedMMNow() ? `<br><span class="tip">画面出血 <b>${bleedMMNow()}mm</b>：画面已延伸出裁切线` +
       (plan.gap >= bleedMMNow() ? '，裁切偏一点也不露白边' : `，但格间距只有 ${plan.gap}mm，超出的部分被截掉`) + '</span>' : '') +
-    (state.foldMarks ? '<br><span class="tip">分区标注写在页边距里、不压画面，已自动多留 4mm' +
-      (plan.margin < 3.6 + bleedMMNow() ? '（页边距仍不够，标注会写到下方或省略）' : '') + '</span>' : '');
+    (state.foldMarks ? '<br><span class="tip">分区标注写在页边距里、不压画面' +
+      (plan.margin < 3.8 + bleedMMNow() ? '（页边距不够，标注会写到下方或省略）' : '') + '</span>' : '');
 }
 
 /* ---- 导出拼版 ---- */
