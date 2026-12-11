@@ -45,15 +45,21 @@ cp "$ROOT/mobile/index.html" "$ROOT/android/assets/index.html"
 
 echo "▸ 生成图标"
 SRC_ICON="$ROOT/build/icon.png"
-if [ -e "$SRC_ICON" ]; then
+HAVE_ICONS=1
+for d in mdpi hdpi xhdpi xxhdpi xxxhdpi; do
+  [ -e "$ROOT/android/res/mipmap-$d/ic_launcher.png" ] || HAVE_ICONS=0
+done
+if [ "$HAVE_ICONS" = "1" ]; then
+  echo "  已跟踪的 5 个密度图标齐全，跳过生成"
+elif [ -e "$SRC_ICON" ] && command -v sips >/dev/null 2>&1; then
   for d in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
     den="${d%%:*}"; px="${d##*:}"
     mkdir -p "$ROOT/android/res/mipmap-$den"
     sips -z "$px" "$px" "$SRC_ICON" --out "$ROOT/android/res/mipmap-$den/ic_launcher.png" >/dev/null
   done
-  echo "  5 个密度已生成"
+  echo "  5 个密度已生成（sips）"
 else
-  echo "  ⚠ 没找到 build/icon.png，跳过（aapt2 会因缺 mipmap 报错）"
+  echo "  ⚠ 缺图标且无 sips，aapt2 会因缺 mipmap 报错"
 fi
 
 echo "▸ aapt2 compile"
