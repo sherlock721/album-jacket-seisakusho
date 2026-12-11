@@ -33,6 +33,13 @@ node "$ROOT/build/make-mobile.mjs"
 rm -rf "$WORK"
 mkdir -p "$WORK/gen" "$WORK/classes" "$WORK/dex" "$ROOT/android/assets"
 
+# 版本号写进 manifest 副本：aapt2 的 --version-code/--version-name 会被 manifest 里的属性覆盖
+VCODE="$(node -p "const [a,b,c]=require('$ROOT/package.json').version.split('.').map(Number); a*10000+b*100+c")"
+sed -e "s/android:versionCode=\"[0-9]*\"/android:versionCode=\"$VCODE\"/" \
+    -e "s/android:versionName=\"[^\"]*\"/android:versionName=\"${VERSION}-m\"/" \
+    "$ROOT/android/AndroidManifest.xml" > "$WORK/AndroidManifest.xml"
+echo "▸ 版本 ${VERSION}-m（versionCode ${VCODE}）"
+
 echo "▸ 同步 assets"
 cp "$ROOT/mobile/index.html" "$ROOT/android/assets/index.html"
 
@@ -56,14 +63,14 @@ echo "▸ aapt2 link"
 "$AAPT2" link \
   -o "$WORK/base.apk" \
   -I "$JAR" \
-  --manifest "$ROOT/android/AndroidManifest.xml" \
+  --manifest "$WORK/AndroidManifest.xml" \
   -R "$WORK/res.zip" \
   -A "$ROOT/android/assets" \
   --java "$WORK/gen" \
   --min-sdk-version 26 \
   --target-sdk-version 34 \
-  --version-code 1 \
-  --version-name "$VERSION" \
+  --version-code "$VCODE" \
+  --version-name "${VERSION}-m" \
   --auto-add-overlay
 
 echo "▸ javac"

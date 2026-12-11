@@ -606,15 +606,19 @@
         <label>位置微调 <span class="tip">也可在画布上拖</span></label>
         <div class="nudge">
           <span class="nudge-k">横向</span>
-          <input type="range" id="tDx" min="-60" max="60" step="0.5" value="0">
+          <input type="range" id="tDx" min="-150" max="150" step="0.5" value="0">
           <span class="nudge-v" id="tDxVal">0.0%</span>
         </div>
         <div class="nudge">
           <span class="nudge-k">纵向</span>
-          <input type="range" id="tDy" min="-60" max="60" step="0.5" value="0">
+          <input type="range" id="tDy" min="-150" max="150" step="0.5" value="0">
           <span class="nudge-v" id="tDyVal">0.0%</span>
         </div>
-        <button class="btn sm" id="btnResetText" style="margin-top:8px;width:100%">位置归零</button>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn sm" id="btnResetText" style="flex:1">位置归零</button>
+          <button class="btn sm" id="btnSplitText" style="flex:1">拆成独立素材</button>
+        </div>
+        <div class="hint">「拆成独立素材」会把标题 / 作者 / 曲目变成三个可各自拖动的文字素材。</div>
       </div>
       <div class="f">
         <label>对齐</label>
@@ -657,8 +661,8 @@
       <div id="asProps" style="display:none">
         <div class="f" style="margin-top:16px">
           <label>位置（%）</label>
-          <div class="nr"><span class="k">横向</span><input type="range" id="asX" min="-10" max="110" step="0.1" value="50"><input type="number" id="asXNum" min="-20" max="120" step="0.1" value="50"></div>
-          <div class="nr" style="margin-top:8px"><span class="k">纵向</span><input type="range" id="asY" min="-10" max="110" step="0.1" value="50"><input type="number" id="asYNum" min="-20" max="120" step="0.1" value="50"></div>
+          <div class="nr"><span class="k">横向</span><input type="range" id="asX" min="-50" max="150" step="0.1" value="50"><input type="number" id="asXNum" min="-100" max="200" step="0.1" value="50"></div>
+          <div class="nr" style="margin-top:8px"><span class="k">纵向</span><input type="range" id="asY" min="-50" max="150" step="0.1" value="50"><input type="number" id="asYNum" min="-100" max="200" step="0.1" value="50"></div>
         </div>
 
         <div class="f" id="asImgSize">
@@ -2191,16 +2195,89 @@ function addTextLayer(text, opts) {
   const o = opts || {};
   const L = {
     id: newLayerId(), type: 'text', name: o.name || '文字素材',
-    text: text == null ? '这里写你想排的字\n可以直接换行' : text,
-    x: 50, y: 50, w: 60, h: 20, size: o.size || 8, family: state.text.family || 'system',
-    weight: o.weight || 400, italic: false, color: o.color || '#ffffff',
-    align: 'center', dir: 'h', letter: 0, line: 1.25,
-    shadow: true, rot: 0, opacity: 100, visible: true
+    text: text == null ? '文字素材\n双击可改名' : text,
+    x: o.x == null ? 50 : o.x, y: o.y == null ? 50 : o.y, w: 60, h: 20,
+    size: o.size || 7, family: o.family || state.text.family || 'system',
+    weight: o.weight || 400, italic: !!o.italic, color: o.color || '#ffffff',
+    align: o.align || 'center', dir: o.dir || 'h', letter: o.letter || 0, line: o.line || 1.25,
+    shadow: o.shadow !== false, rot: 0, opacity: 100, visible: true
   };
   state.layers.push(L);
   state.activeLayer = L.id;
   if (typeof setDragMode === 'function') setDragMode('layer');
   return L;
+}
+/**
+ * 把模板文字的「标题 / 作者 / 曲目」拆成三个独立素材图层，
+ * 拆完各自可拖动、改字号与字体。原模板文字自动关闭，避免重叠。
+ */
+function splitTextToLayers() {
+  const t = state.text;
+  const tracks = parseTracks(t.tracks);
+  const dir = t.dir || 'h';
+  const family = t.family || 'system';
+  const letter = +t.letter || 0;
+  const shadow = t.shadow !== false;
+
+  // 每块文本 + 样式 + 估算高度（占画面高的百分比）
+  const blocks = [];
+  if (String(t.title || '').trim()) {
+    blocks.push({
+      name: '专辑名', text: String(t.title), size: +t.size || 9,
+      weight: 700, color: t.color, align: t.align,
+      h: (+t.size || 9) * 1.35
+    });
+  }
+  if (String(t.artist || '').trim()) {
+    const as = (+t.size || 9) * 0.45;
+    blocks.push({
+      name: '作者', text: String(t.artist), size: as,
+      weight: 500, color: t.color, align: t.align, h: as * 1.6
+    });
+  }
+  if (tracks.length) {
+    const body = tracks.map(tr => {
+      const num = tr.num || (t.number ? String(tr.idx) : '');
+      return (num ? num + '. ' : '') + tr.title + (tr.time ? ' | ' + tr.time : '');
+    }).join('\n');
+    const rows = Math.min(tracks.length, 12);
+    blocks.push({
+      name: '曲目', text: body, size: +t.trackSize || 3.4,
+      weight: 400, color: t.trackColor || t.color, align: t.align,
+      h: (+t.trackSize || 3.4) * 1.45 * rows,
+      line: 1.45
+    });
+  }
+  if (!blocks.length) { toast('先在文字面板填入标题、作者或曲目'); return 0; }
+
+  // 竖向总高度定起点：顶部 / 居中 / 底部
+  const gap = 3;
+  const total = blocks.reduce((a, b) => a + b.h, 0) + gap * (blocks.length - 1);
+  let y = t.pos === 'top' ? Math.max(6, 8)
+        : t.pos === 'bottom' ? Math.max(6, 94 - total)
+        : Math.max(6, 50 - total / 2);
+
+  const xs = { left: 26, center: 50, right: 74 };
+  const px = xs[t.align] || 50;
+
+  blocks.forEach(b => {
+    const cy = Math.max(4, Math.min(96, y + b.h / 2));
+    addTextLayer(b.text, {
+      name: b.name, x: px, y: cy, size: b.size, weight: b.weight,
+      color: b.color || '#ffffff', family: family, dir: dir,
+      letter: letter, line: b.line || 1.25, shadow: shadow,
+      align: b.align || 'center'
+    });
+    y += b.h + gap;
+  });
+
+  // 关掉模板文字，避免与拆出来的素材重叠
+  t.on = false;
+  if ($('#textOn')) $('#textOn').checked = false;
+  setDragMode('layer');
+  renderLayerList(); syncTextInputs(); syncLayerPanel(); render();
+  toast(`已拆成 ${blocks.length} 个独立素材，可分别拖动调整`);
+  return blocks.length;
 }
 function deleteLayer(id) {
   const i = state.layers.findIndex(l => l.id === id);
@@ -2964,7 +3041,7 @@ async function exportCalibration() {
    交互：拖动 / 滚轮
    ============================================================ */
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const TEXT_DRAG_LIMIT = 0.6;          // 文字最多偏移画面的 60%
+const TEXT_DRAG_LIMIT = 1.5;          // 模板文字可偏移到画面外，方便贴边/出血排字
 
 let dragging = false, dragX = 0, dragY = 0, dragWhat = 'image';
 let dragMode = 'image';               // image | text，界面右上角切换
@@ -3046,7 +3123,7 @@ canvas.addEventListener('pointerdown', e => {
         startAngle: Math.atan2(pt.y - cy, pt.x - cx) * 180 / Math.PI,
         startRot: act.rot || 0
       };
-      canvas.setPointerCapture(e.pointerId);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       canvas.classList.add('dragging');
       return;
     }
@@ -3057,7 +3134,7 @@ canvas.addEventListener('pointerdown', e => {
         startDist: Math.max(1, Math.hypot(pt.x - cx, pt.y - cy)),
         startW: act.w, startSize: act.size, startH: act.h
       };
-      canvas.setPointerCapture(e.pointerId);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       canvas.classList.add('dragging');
       return;
     }
@@ -3066,7 +3143,7 @@ canvas.addEventListener('pointerdown', e => {
       state.activeLayer = hit.id;
       renderLayerList(); syncLayerPanel();
       layerDrag = { mode: 'move', id: hit.id, startX: hit.x, startY: hit.y };
-      canvas.setPointerCapture(e.pointerId);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
       canvas.classList.add('dragging');
       dragX = e.clientX; dragY = e.clientY;
       render();
@@ -3085,7 +3162,7 @@ canvas.addEventListener('pointerdown', e => {
   dragging = true;
   canvas.classList.add('dragging');
   if (what === 'text') canvas.classList.add('drag-text');
-  canvas.setPointerCapture(e.pointerId);
+  try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
   dragX = e.clientX; dragY = e.clientY;
 });
 canvas.addEventListener('pointermove', e => {
@@ -3097,8 +3174,8 @@ canvas.addEventListener('pointermove', e => {
     const cx = (L.x / 100) * bw, cy = (L.y / 100) * bh;
 
     if (layerDrag.mode === 'move') {
-      L.x = clamp(layerDrag.startX + (e.clientX - dragX) / (pt.rect.width || 1) * 100, -30, 130);
-      L.y = clamp(layerDrag.startY + (e.clientY - dragY) / (pt.rect.height || 1) * 100, -30, 130);
+      L.x = clamp(layerDrag.startX + (e.clientX - dragX) / (pt.rect.width || 1) * 100, -100, 200);
+      L.y = clamp(layerDrag.startY + (e.clientY - dragY) / (pt.rect.height || 1) * 100, -100, 200);
       dragX = e.clientX; dragY = e.clientY;
     } else if (layerDrag.mode === 'scale') {
       const d = Math.max(1, Math.hypot(pt.x - cx, pt.y - cy));
@@ -3154,8 +3231,8 @@ document.addEventListener('keydown', e => {
   const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
   if (moves[e.key]) {
     e.preventDefault();
-    L.x = clamp(L.x + moves[e.key][0], -30, 130);
-    L.y = clamp(L.y + moves[e.key][1], -30, 130);
+    L.x = clamp(L.x + moves[e.key][0], -100, 200);
+    L.y = clamp(L.y + moves[e.key][1], -100, 200);
     syncLayerPanel(); render();
   }
 });
@@ -3558,6 +3635,7 @@ $('#segTextAlign').addEventListener('click', e => {
   syncTextOffsetUI();
   render();
 }));
+$('#btnSplitText').addEventListener('click', () => splitTextToLayers());
 $('#btnResetText').addEventListener('click', () => {
   state.text.dx = 0; state.text.dy = 0;
   syncTextOffsetUI();
@@ -3895,6 +3973,7 @@ window.__acs = {
   setFill(v) { state.fill = v; $('#segFill').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); render(); },
   setTextOn(v) { state.text.on = !!v; $('#textOn').checked = state.text.on; render(); },
   setText(v) { Object.assign(state.text, v || {}); syncTextInputs(); render(); },
+  splitText() { const n = splitTextToLayers(); return n; },
   /* ---- 素材图层 ---- */
   layers: () => state.layers,
   addLayerImage(dataUrl, name) {

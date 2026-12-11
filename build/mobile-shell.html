@@ -606,15 +606,19 @@
         <label>位置微调 <span class="tip">也可在画布上拖</span></label>
         <div class="nudge">
           <span class="nudge-k">横向</span>
-          <input type="range" id="tDx" min="-60" max="60" step="0.5" value="0">
+          <input type="range" id="tDx" min="-150" max="150" step="0.5" value="0">
           <span class="nudge-v" id="tDxVal">0.0%</span>
         </div>
         <div class="nudge">
           <span class="nudge-k">纵向</span>
-          <input type="range" id="tDy" min="-60" max="60" step="0.5" value="0">
+          <input type="range" id="tDy" min="-150" max="150" step="0.5" value="0">
           <span class="nudge-v" id="tDyVal">0.0%</span>
         </div>
-        <button class="btn sm" id="btnResetText" style="margin-top:8px;width:100%">位置归零</button>
+        <div style="display:flex;gap:8px;margin-top:8px">
+          <button class="btn sm" id="btnResetText" style="flex:1">位置归零</button>
+          <button class="btn sm" id="btnSplitText" style="flex:1">拆成独立素材</button>
+        </div>
+        <div class="hint">「拆成独立素材」会把标题 / 作者 / 曲目变成三个可各自拖动的文字素材。</div>
       </div>
       <div class="f">
         <label>对齐</label>
@@ -657,8 +661,8 @@
       <div id="asProps" style="display:none">
         <div class="f" style="margin-top:16px">
           <label>位置（%）</label>
-          <div class="nr"><span class="k">横向</span><input type="range" id="asX" min="-10" max="110" step="0.1" value="50"><input type="number" id="asXNum" min="-20" max="120" step="0.1" value="50"></div>
-          <div class="nr" style="margin-top:8px"><span class="k">纵向</span><input type="range" id="asY" min="-10" max="110" step="0.1" value="50"><input type="number" id="asYNum" min="-20" max="120" step="0.1" value="50"></div>
+          <div class="nr"><span class="k">横向</span><input type="range" id="asX" min="-50" max="150" step="0.1" value="50"><input type="number" id="asXNum" min="-100" max="200" step="0.1" value="50"></div>
+          <div class="nr" style="margin-top:8px"><span class="k">纵向</span><input type="range" id="asY" min="-50" max="150" step="0.1" value="50"><input type="number" id="asYNum" min="-100" max="200" step="0.1" value="50"></div>
         </div>
 
         <div class="f" id="asImgSize">
