@@ -204,6 +204,47 @@
   .seg button.on { background: #fff; color: var(--brand-dark); font-weight: 600; box-shadow: 0 1px 4px rgba(30, 45, 60, .1); }
   .seg.grid9 { display: grid; grid-template-columns: repeat(3, 1fr); }
 
+  /* ================= 素材图层 / 数字行 ================= */
+  .nr { display: flex; align-items: center; gap: 8px; }
+  .nr input[type=range] { flex: 1 1 0; width: 0; min-width: 0; }
+  .nr input[type=number] {
+    flex: 0 0 66px; width: 66px; height: 34px; padding: 0 8px; border: 1px solid var(--line);
+    border-radius: 8px; font-size: 13px; text-align: right; background: #fff; color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+  .nr .k { flex: 0 0 30px; font-size: 12px; color: var(--ink-3); }
+  .layer-list { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+  .layer-empty {
+    border: 1px dashed #ccd7e2; border-radius: 10px; padding: 14px 12px; text-align: center;
+    font-size: 12.5px; color: var(--ink-3); line-height: 1.7; background: #fbfcfe;
+  }
+  .layer-row {
+    display: flex; align-items: center; gap: 8px; padding: 7px 8px;
+    border: 1px solid var(--line); border-radius: 10px; background: #fff;
+  }
+  .layer-row.on { border-color: var(--brand); background: #fdf4f2; }
+  .layer-row .ico {
+    flex: 0 0 auto; width: 30px; height: 30px; border-radius: 6px; overflow: hidden;
+    background: #eef2f6; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: var(--ink-2);
+  }
+  .layer-row .ico img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .layer-row .nm {
+    flex: 1 1 auto; min-width: 0; font-size: 13px; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .layer-row.off .nm { color: var(--ink-3); text-decoration: line-through; }
+  .layer-row .acts { display: flex; gap: 2px; flex: 0 0 auto; }
+  .mini {
+    border: 0; background: transparent; width: 30px; height: 30px; border-radius: 8px;
+    font-size: 13px; color: var(--ink-3); line-height: 1; display: flex;
+    align-items: center; justify-content: center;
+  }
+  .mini:active { background: #e9eef4; color: var(--ink); }
+  .mini.danger { color: var(--brand-dark); }
+  .font-line { display: flex; gap: 8px; }
+  .font-line select { flex: 1 1 auto; min-width: 0; }
+
   .chk-line {
     display: flex; align-items: center; gap: 9px; font-size: 13.5px;
     padding: 9px 0; color: var(--ink); cursor: pointer; user-select: none;
@@ -401,6 +442,7 @@
   <div class="stage-mode" id="dragMode">
     <button data-m="image" class="on">拖图片</button>
     <button data-m="text">拖文字</button>
+    <button data-m="layer">拖素材</button>
   </div>
   <canvas id="canvas" width="800" height="800"></canvas>
 </section>
@@ -469,6 +511,41 @@
       </div>
 
       <div class="f">
+        <label>字体</label>
+        <div class="font-line">
+          <select id="tFont"></select>
+          <button class="btn sm" id="btnFontAdd">导入</button>
+        </div>
+        <input type="file" id="fontFile" accept=".ttf,.otf,.ttc,.woff,.woff2,font/*" hidden>
+        <div class="hint">导入的字体只存在本机。<button class="mini danger" id="btnFontDel" style="display:none;width:auto;padding:0 6px;height:22px;text-decoration:underline">移除</button></div>
+      </div>
+      <div class="f">
+        <label>字重</label>
+        <div class="seg" id="segWeight">
+          <button data-v="-200">细</button>
+          <button data-v="0" class="on">标准</button>
+          <button data-v="100">中</button>
+          <button data-v="200">粗</button>
+          <button data-v="400">特粗</button>
+        </div>
+      </div>
+      <label class="chk-line"><input type="checkbox" id="tItalic"> 斜体</label>
+      <div class="f" style="margin-top:12px">
+        <label>文字方向</label>
+        <div class="seg" id="segDir">
+          <button data-v="h" class="on">横排</button>
+          <button data-v="v">竖排</button>
+          <button data-v="r90">90°</button>
+          <button data-v="r270">270°</button>
+        </div>
+        <div class="hint" id="tDirHint">横排：常规左起排布；切竖排后逐字自上而下、列序从右往左。</div>
+      </div>
+      <div class="f">
+        <label class="f-label">字距 <span class="val" id="tTrackVal">0</span></label>
+        <input type="range" id="tLetter" min="-20" max="60" value="0">
+      </div>
+
+      <div class="f">
         <label>排版布局</label>
         <select id="tLayout">
           <option value="auto">自动（跟随格式）</option>
@@ -505,11 +582,17 @@
 
       <div class="f">
         <label class="f-label">标题字号 <span class="val" id="tSizeVal">9%</span></label>
-        <input type="range" id="tSize" min="3" max="30" value="9">
+        <div class="nr">
+          <input type="range" id="tSize" min="3" max="30" step="0.1" value="9">
+          <input type="number" id="tSizeNum" min="1" max="60" step="0.1" value="9">
+        </div>
       </div>
       <div class="f">
         <label class="f-label">曲目字号 <span class="val" id="tTrackSizeVal">3.4%</span></label>
-        <input type="range" id="tTrackSize" min="1" max="12" step="0.1" value="3.4">
+        <div class="nr">
+          <input type="range" id="tTrackSize" min="1" max="12" step="0.1" value="3.4">
+          <input type="number" id="tTrackSizeNum" min="0.5" max="20" step="0.1" value="3.4">
+        </div>
       </div>
       <div class="f">
         <label>文字位置</label>
@@ -558,6 +641,103 @@
       <label class="chk-line"><input type="checkbox" id="tNumber" checked> 曲目自动编号</label>
       <label class="chk-line"><input type="checkbox" id="tBar" checked> 文字底部加半透明底条</label>
       <label class="chk-line"><input type="checkbox" id="tShadow" checked> 文字加阴影</label>
+    </div>
+
+    <!-- ---------- 素材图层 ---------- -->
+    <div class="panel" data-panel="assets">
+      <div class="p-head"><h2>素材图层</h2><span class="cnt" id="layerCount"></span></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn sm" id="asAddImg" style="flex:1">＋ 图片素材</button>
+        <button class="btn sm" id="asAddText" style="flex:1">＋ 文字素材</button>
+      </div>
+      <input type="file" id="asFileInput" accept="image/*" multiple hidden>
+      <div class="hint">素材叠在背景与模板文字之上，一张封面可放任意多张图和多段字。画布上点选素材即可单指拖动，四角小方块缩放、顶部圆点旋转。</div>
+      <div class="layer-list" id="asList"></div>
+
+      <div id="asProps" style="display:none">
+        <div class="f" style="margin-top:16px">
+          <label>位置（%）</label>
+          <div class="nr"><span class="k">横向</span><input type="range" id="asX" min="-10" max="110" step="0.1" value="50"><input type="number" id="asXNum" min="-20" max="120" step="0.1" value="50"></div>
+          <div class="nr" style="margin-top:8px"><span class="k">纵向</span><input type="range" id="asY" min="-10" max="110" step="0.1" value="50"><input type="number" id="asYNum" min="-20" max="120" step="0.1" value="50"></div>
+        </div>
+
+        <div class="f" id="asImgSize">
+          <label class="f-label">宽度（占画面宽 %）</label>
+          <div class="nr"><input type="range" id="asW" min="1" max="200" step="0.5" value="40"><input type="number" id="asWNum" min="1" max="400" step="0.5" value="40"></div>
+          <label class="chk-line" style="margin-top:10px"><input type="checkbox" id="asStretch"> 允许拉伸变形</label>
+          <div id="asHRow" style="display:none;margin-top:8px">
+            <div class="nr"><span class="k">高度</span><input type="range" id="asH" min="1" max="200" step="0.5" value="40"><input type="number" id="asHNum" min="1" max="400" step="0.5" value="40"></div>
+          </div>
+        </div>
+
+        <div class="f" id="asTextSize" style="display:none">
+          <label>文字内容</label>
+          <textarea id="asText" rows="3" placeholder="输入文字，回车换行"></textarea>
+        </div>
+        <div class="f" id="asTextFont" style="display:none">
+          <label>字体</label>
+          <select id="asFont"></select>
+        </div>
+        <div class="f" id="asTextStyle" style="display:none">
+          <label class="f-label">字号 / 字距 / 行距</label>
+          <div class="nr"><span class="k">字号</span><input type="range" id="asSize" min="1" max="40" step="0.1" value="7"><input type="number" id="asSizeNum" min="0.5" max="80" step="0.1" value="7"></div>
+          <div class="nr" style="margin-top:8px"><span class="k">字距</span><input type="range" id="asLetter" min="-20" max="80" step="1" value="0"><input type="number" id="asLetterNum" min="-20" max="200" step="1" value="0"></div>
+          <div class="nr" style="margin-top:8px"><span class="k">行距</span><input type="range" id="asLine" min="0.8" max="3" step="0.05" value="1.25"><input type="number" id="asLineNum" min="0.6" max="4" step="0.05" value="1.25"></div>
+        </div>
+        <div class="f" id="asTextDir" style="display:none">
+          <label>文字方向</label>
+          <div class="seg" id="segAsDir">
+            <button data-v="h" class="on">横排</button>
+            <button data-v="v">竖排</button>
+            <button data-v="r90">90°</button>
+            <button data-v="r270">270°</button>
+          </div>
+        </div>
+        <div class="f" id="asTextColor" style="display:none">
+          <label>文字颜色</label>
+          <div class="color-row">
+            <input type="color" id="asColor" value="#ffffff">
+            <input type="text" id="asColorText" value="#ffffff">
+          </div>
+        </div>
+        <div class="f" id="asTextAlign" style="display:none">
+          <label>对齐</label>
+          <div class="seg" id="segAsAlign">
+            <button data-v="left">左</button>
+            <button data-v="center" class="on">居中</button>
+            <button data-v="right">右</button>
+          </div>
+          <label class="chk-line"><input type="checkbox" id="asBold"> 加粗</label>
+          <label class="chk-line"><input type="checkbox" id="asItalic"> 斜体</label>
+          <label class="chk-line"><input type="checkbox" id="asShadow" checked> 阴影</label>
+        </div>
+
+        <div class="f">
+          <label class="f-label">旋转 <span class="val" id="asRotVal">0°</span></label>
+          <div class="nr"><input type="range" id="asRot" min="-180" max="180" step="1" value="0"><input type="number" id="asRotNum" min="-180" max="180" step="1" value="0"></div>
+        </div>
+        <div class="f">
+          <label class="f-label">不透明度 <span class="val" id="asOpVal">100%</span></label>
+          <input type="range" id="asOpacity" min="5" max="100" step="1" value="100">
+        </div>
+        <div class="f" id="asRadiusField">
+          <label class="f-label">圆角 <span class="val" id="asRadiusVal">0%</span></label>
+          <input type="range" id="asRadius" min="0" max="50" step="1" value="0">
+        </div>
+        <div class="f">
+          <label>图层顺序</label>
+          <div class="seg" style="margin-bottom:8px">
+            <button id="asDown">下移</button>
+            <button id="asUp">上移</button>
+            <button id="asBottom">置底</button>
+            <button id="asTop">置顶</button>
+          </div>
+          <div style="display:flex;gap:8px">
+            <button class="btn sm" id="asDup" style="flex:1">复制</button>
+            <button class="btn sm" id="asDel" style="flex:1">删除</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- ---------- 输出 ---------- -->
@@ -711,6 +891,10 @@
   <button data-panel="image" class="on">
     <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.6"/><path d="M4 17l5-4.5 4 3.5 3-2.5 4 3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
     图片
+  </button>
+  <button data-panel="assets">
+    <svg viewBox="0 0 24 24"><rect x="3.5" y="6" width="12" height="12" rx="2"/><path d="M8.5 6V4.5h12v12H19" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    素材
   </button>
   <button data-panel="text">
     <svg viewBox="0 0 24 24"><path d="M5 6h14M12 6v13M9 19h6" stroke-linecap="round"/></svg>

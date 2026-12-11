@@ -212,6 +212,59 @@
     background: rgba(20,28,36,.72); color: #fff; font-size: 10px; line-height: 15px; text-align: center;
   }
 
+  /* ---------- 素材图层 ---------- */
+  .layer-list { display: flex; flex-direction: column; gap: 5px; margin-top: 4px; }
+  .layer-empty {
+    border: 1px dashed #ccd7e2; border-radius: 6px; padding: 12px 10px; text-align: center;
+    font-size: 11.5px; color: var(--ink-3); line-height: 1.6; background: #fbfcfe;
+  }
+  .layer-row {
+    display: flex; align-items: center; gap: 6px; padding: 4px 5px 4px 5px;
+    border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer;
+  }
+  .layer-row:hover { background: #f7f9fb; }
+  .layer-row.on { border-color: var(--brand); background: #fdf4f2; }
+  .layer-row .ico {
+    flex: 0 0 auto; width: 26px; height: 26px; border-radius: 4px; overflow: hidden;
+    background: #eef2f6; display: flex; align-items: center; justify-content: center;
+    font-size: 11px; color: var(--ink-2); font-weight: 700;
+  }
+  .layer-row .ico img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .layer-row .nm {
+    flex: 1 1 auto; min-width: 0; font-size: 11.5px; color: var(--ink);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .layer-row.off .nm { color: var(--ink-3); text-decoration: line-through; }
+  .layer-row .acts { display: flex; gap: 1px; flex: 0 0 auto; }
+  .mini {
+    border: 0; background: transparent; width: 20px; height: 20px; border-radius: 4px;
+    font-size: 11px; color: var(--ink-3); cursor: pointer; font-family: inherit; line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .mini:hover { background: #e9eef4; color: var(--ink); }
+  .mini.danger:hover { background: #fdecea; color: var(--brand-dark); }
+  .mini.on { color: var(--brand); }
+  .font-line { display: flex; gap: 6px; }
+  .font-line select { flex: 1 1 auto; min-width: 0; }
+  .font-line .btn { flex: 0 0 auto; }
+  .num-row { display: flex; gap: 6px; align-items: center; }
+  .num-row input[type=range] { flex: 1 1 auto; min-width: 0; }
+  .num-row input[type=number] {
+    flex: 0 0 62px; width: 62px; border: 1px solid var(--line); border-radius: 6px;
+    padding: 4px 6px; font-size: 12px; font-family: inherit; color: var(--ink);
+    font-variant-numeric: tabular-nums; text-align: right;
+  }
+  .num-row input[type=number]:focus { outline: none; border-color: var(--accent); }
+  .pane.right { overflow-x: hidden; }
+  .num-row input[type=range], .nudge input[type=range] { flex: 1 1 0; width: 0; min-width: 0; }
+  .nudge input[type=number] {
+    flex: 0 0 54px; width: 54px; min-width: 0; border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 5px; font-size: 11.5px; font-family: inherit;
+    color: var(--ink); font-variant-numeric: tabular-nums; text-align: right;
+  }
+  .nudge { gap: 6px; }
+  .nudge-k { width: 24px; font-size: 11px; }
+
   .dropzone {
     border: 2px dashed #c8d3de; border-radius: var(--radius); padding: 18px 12px; text-align: center;
     color: var(--ink-3); font-size: 12.5px; cursor: pointer; transition: .15s; background: #fafcfe;
@@ -309,6 +362,7 @@
       <div class="stage-mode" id="dragMode" title="按住 Shift 拖动可临时切换拖动对象">
         <button data-m="image" class="on">拖图片</button>
         <button data-m="text">拖文字</button>
+        <button data-m="layer">拖素材</button>
       </div>
       <canvas id="canvas" width="800" height="800"></canvas>
     </div>
@@ -362,9 +416,171 @@
       </div>
     </div>
 
+    <div class="sec" id="secAssets">
+      <h3>素材图层 <span id="layerCount" class="tip" style="margin-left:auto;margin-right:8px;letter-spacing:0;text-transform:none"></span><span class="fold">收起</span></h3>
+      <div class="sec-body">
+      <div class="btn-row">
+        <button class="btn sm" id="asAddImg">＋ 图片素材</button>
+        <button class="btn sm" id="asAddText">＋ 文字素材</button>
+      </div>
+      <input type="file" id="asFileInput" accept="image/*" multiple hidden>
+      <div class="hint" style="margin-top:7px">素材叠在背景图与模板文字之上，一张封面可放任意多张图片和文字，各自独立排版。</div>
+      <div class="layer-list" id="asList"></div>
+
+      <div id="asProps" style="display:none">
+        <div class="field" style="margin-top:12px">
+          <label>位置 <span class="tip">画面上可直接拖动</span></label>
+          <div class="nudge">
+            <span class="nudge-k">横向</span>
+            <input type="range" id="asX" min="-10" max="110" step="0.1" value="50">
+            <input type="number" id="asXNum" min="-20" max="120" step="0.1" value="50" style="flex:0 0 56px;width:56px">
+          </div>
+          <div class="nudge">
+            <span class="nudge-k">纵向</span>
+            <input type="range" id="asY" min="-10" max="110" step="0.1" value="50">
+            <input type="number" id="asYNum" min="-20" max="120" step="0.1" value="50" style="flex:0 0 56px;width:56px">
+          </div>
+        </div>
+
+        <div class="field" id="asImgSize">
+          <label>宽度 <span class="tip">占画面宽度百分比</span></label>
+          <div class="num-row">
+            <input type="range" id="asW" min="1" max="200" step="0.5" value="40">
+            <input type="number" id="asWNum" min="1" max="400" step="0.5" value="40">
+          </div>
+          <label class="chk-line"><input type="checkbox" id="asStretch"> 允许拉伸变形</label>
+          <div id="asHRow" style="display:none">
+            <label class="tip" style="display:block;margin:6px 0 4px">高度（占画面高度百分比）</label>
+            <div class="num-row">
+              <input type="range" id="asH" min="1" max="200" step="0.5" value="40">
+              <input type="number" id="asHNum" min="1" max="400" step="0.5" value="40">
+            </div>
+          </div>
+        </div>
+
+        <div class="field" id="asTextSize" style="display:none">
+          <label>文字内容</label>
+          <textarea id="asText" rows="3" placeholder="输入文字，回车换行"></textarea>
+        </div>
+        <div class="field" id="asTextFont" style="display:none">
+          <label>字体</label>
+          <select id="asFont"></select>
+        </div>
+        <div class="field" id="asTextStyle" style="display:none">
+          <label>字号 / 字距</label>
+          <div class="num-row">
+            <span class="tip" style="flex:0 0 34px">字号</span>
+            <input type="range" id="asSize" min="1" max="40" step="0.1" value="7">
+            <input type="number" id="asSizeNum" min="0.5" max="80" step="0.1" value="7">
+          </div>
+          <div class="num-row" style="margin-top:6px">
+            <span class="tip" style="flex:0 0 34px">字距</span>
+            <input type="range" id="asLetter" min="-20" max="80" step="1" value="0">
+            <input type="number" id="asLetterNum" min="-20" max="200" step="1" value="0">
+          </div>
+          <div class="num-row" style="margin-top:6px">
+            <span class="tip" style="flex:0 0 34px">行距</span>
+            <input type="range" id="asLine" min="0.8" max="3" step="0.05" value="1.25">
+            <input type="number" id="asLineNum" min="0.6" max="4" step="0.05" value="1.25">
+          </div>
+        </div>
+        <div class="field" id="asTextDir" style="display:none">
+          <label>文字方向</label>
+          <div class="seg" id="segAsDir">
+            <button data-v="h" class="on">横排</button>
+            <button data-v="v">竖排</button>
+            <button data-v="r90">90°</button>
+            <button data-v="r270">270°</button>
+          </div>
+        </div>
+        <div class="field" id="asTextColor" style="display:none">
+          <label>文字颜色</label>
+          <div class="color-row">
+            <input type="color" id="asColor" value="#ffffff">
+            <input type="text" id="asColorText" value="#ffffff" style="flex:1">
+          </div>
+        </div>
+        <div class="field" id="asTextAlign" style="display:none">
+          <label>对齐</label>
+          <div class="seg" id="segAsAlign">
+            <button data-v="left">左</button>
+            <button data-v="center" class="on">居中</button>
+            <button data-v="right">右</button>
+          </div>
+          <label class="chk-line"><input type="checkbox" id="asBold"> 加粗</label>
+          <label class="chk-line"><input type="checkbox" id="asItalic"> 斜体</label>
+          <label class="chk-line"><input type="checkbox" id="asShadow" checked> 阴影</label>
+        </div>
+
+        <div class="field">
+          <label>旋转 <span id="asRotVal" class="tip" style="float:right">0°</span></label>
+          <div class="num-row">
+            <input type="range" id="asRot" min="-180" max="180" step="1" value="0">
+            <input type="number" id="asRotNum" min="-180" max="180" step="1" value="0">
+          </div>
+        </div>
+        <div class="field">
+          <label>不透明度 <span id="asOpVal" class="tip" style="float:right">100%</span></label>
+          <input type="range" id="asOpacity" min="5" max="100" step="1" value="100">
+        </div>
+        <div class="field" id="asRadiusField">
+          <label>圆角 <span id="asRadiusVal" class="tip" style="float:right">0%</span></label>
+          <input type="range" id="asRadius" min="0" max="50" step="1" value="0">
+        </div>
+        <div class="field">
+          <label>图层顺序</label>
+          <div class="btn-row">
+            <button class="btn sm" id="asUp">上移</button>
+            <button class="btn sm" id="asDown">下移</button>
+            <button class="btn sm" id="asTop">置顶</button>
+            <button class="btn sm" id="asBottom">置底</button>
+          </div>
+          <div class="btn-row" style="margin-top:7px">
+            <button class="btn sm" id="asDup">复制</button>
+            <button class="btn sm" id="asDel">删除</button>
+          </div>
+        </div>
+      </div>
+      </div>
+    </div>
+
     <div class="sec" id="secText">
       <h3>文字叠加 <label class="chk-line" style="margin:0"><input type="checkbox" id="textOn" checked> 启用</label><span class="fold">收起</span></h3>
       <div class="sec-body">
+      <div class="field">
+        <label>字体</label>
+        <div class="font-line">
+          <select id="tFont"></select>
+          <button class="btn sm" id="btnFontAdd" title="导入 .ttf / .otf / .woff 字体，只在本地使用">导入字体</button>
+        </div>
+        <div class="hint" id="tFontHint">导入的字体只保存在本机（浏览器 IndexedDB / 应用数据），不会上传。<button class="mini danger" id="btnFontDel" style="display:none;width:auto;padding:0 6px;height:18px;text-decoration:underline">移除该字体</button></div>
+        <input type="file" id="fontFile" accept=".ttf,.otf,.ttc,.woff,.woff2,font/*" hidden>
+      </div>
+      <div class="field">
+        <label>字重</label>
+        <div class="seg" id="segWeight">
+          <button data-v="-200">细</button>
+          <button data-v="0" class="on">标准</button>
+          <button data-v="100">中</button>
+          <button data-v="200">粗</button>
+          <button data-v="400">特粗</button>
+        </div>
+      </div>
+      <label class="chk-line"><input type="checkbox" id="tItalic"> 斜体</label>
+      <div class="field" style="margin-top:10px">
+        <label>文字方向</label>
+        <div class="seg" id="segDir">
+          <button data-v="h" class="on">横排</button>
+          <button data-v="v">竖排</button>
+          <button data-v="r90">90°</button>
+          <button data-v="r270">270°</button>
+        </div>
+        <div class="hint" id="tDirHint">横排：常规左起排布；切竖排后逐字自上而下、列序从右往左。</div>
+      </div>
+      <div class="field">
+        <label>字距 <span id="tTrackVal" class="tip" style="float:right">0</span></label>
+        <input type="range" id="tLetter" min="-20" max="60" value="0">
+      </div>
       <div class="field">
         <label>排版布局</label>
         <select id="tLayout">
@@ -401,11 +617,17 @@
       </div>
       <div class="field">
         <label>标题字号 <span id="tSizeVal" class="tip" style="float:right">9%</span></label>
-        <input type="range" id="tSize" min="3" max="30" value="9">
+        <div class="num-row">
+          <input type="range" id="tSize" min="3" max="30" step="0.1" value="9">
+          <input type="number" id="tSizeNum" min="1" max="60" step="0.1" value="9" title="占画面高度的百分比">
+        </div>
       </div>
       <div class="field">
         <label>曲目字号 <span id="tTrackSizeVal" class="tip" style="float:right">3.4%</span></label>
-        <input type="range" id="tTrackSize" min="1" max="12" step="0.1" value="3.4">
+        <div class="num-row">
+          <input type="range" id="tTrackSize" min="1" max="12" step="0.1" value="3.4">
+          <input type="number" id="tTrackSizeNum" min="0.5" max="20" step="0.1" value="3.4" title="占画面高度的百分比">
+        </div>
       </div>
       <div class="field">
         <label>文字位置</label>
@@ -489,8 +711,9 @@
       <div class="field">
         <label>印刷选项</label>
         <label class="chk-line"><input type="checkbox" id="optMarks" checked> 输出裁切标记</label>
-        <label class="chk-line"><input type="checkbox" id="optBleed"> 增加 3mm 出血</label>
+        <label class="chk-line"><input type="checkbox" id="optBleed"> 画面出血 <input type="number" id="optBleedMM" value="3" min="0" max="20" step="0.5" style="width:52px"> mm</label>
         <label class="chk-line"><input type="checkbox" id="optGuides" checked> 预览显示折线/安全区</label>
+        <label class="chk-line"><input type="checkbox" id="optFoldMarks"> 导出图带折痕线 + 分区标注（写在裁切线外）</label>
       </div>
       <div class="btn-row">
         <button class="btn primary" id="btnExport">导出当前</button>
@@ -537,6 +760,10 @@
           <input type="number" id="ppGap" value="5" min="0" max="40" step="1">
         </div>
       </div>
+      <label class="chk-line"><input type="checkbox" id="ppBleed">
+        画面出血 <input type="number" id="ppBleedMM" value="3" min="0" max="20" step="0.5" style="width:52px"> mm
+      </label>
+      <div class="tip" style="margin:-2px 0 6px">画面延伸出裁切线，裁切偏 1~2mm 也不露白边；出血最多吃到格间距，不会压到邻格成品。</div>
       <div class="field">
         <label>复制份数</label>
         <div class="seg" id="segCount">
@@ -552,6 +779,19 @@
         <input type="range" id="ppScale" min="20" max="100" value="100">
       </div>
       <div class="field">
+        <label>打印补偿 <span id="ppCompVal" class="tip" style="float:right">100.0%</span></label>
+        <div class="inline">
+          <input type="number" id="ppComp" value="100" min="80" max="130" step="0.1" title="打印补偿百分比">
+          <input type="number" id="ppMeas" value="" min="10" max="140" step="0.1" placeholder="实测 mm" title="填校准页上那条标尺的实测读数（mm）">
+        </div>
+        <div class="tip" id="ppCompHint" style="margin-top:6px">打印机缩图时用：先出校准页，量标尺，把读数填右边自动算补偿</div>
+      </div>
+      <div class="field">
+        <label>1:1 校准页</label>
+        <select id="calibSize"></select>
+        <button class="btn" id="btnCalib" style="width:100%;margin-top:8px">导出校准页（打印后量标尺）</button>
+      </div>
+      <div class="field">
         <label>输出精度</label>
         <div class="seg" id="segDpi">
           <button data-v="300" class="on">300 DPI</button>
@@ -559,6 +799,7 @@
         </div>
       </div>
       <label class="chk-line"><input type="checkbox" id="ppCut" checked> 输出裁切线</label>
+      <label class="chk-line"><input type="checkbox" id="ppGuide"> 导出图带裁切虚线（淡灰）</label>
       <div class="field" style="margin-top:10px">
         <label>排版预览</label>
         <canvas id="ppPreview" class="pp-preview" width="480" height="680"></canvas>
@@ -672,13 +913,22 @@ const state = {
     trackColor: '#ffffff',
     number: true,          // 曲目自动编号
     bar: true,
-    shadow: true
+    shadow: true,
+    family: 'system',      // 字体 id（见 BUILTIN_FONTS / customFonts）
+    weight: 0,             // 字重偏置：-200 细 / 0 标准 / +100 中 / +200 粗 / +400 特粗
+    italic: false,
+    dir: 'h',              // 文字方向：h 横排 / v 竖排 / r90 / r270
+    letter: 0              // 字距，正负百分比（相对字号）
   },
+  layers: [],            // 自由素材图层（图片 / 文字），叠在模板文字之上
+  activeLayer: null,     // 当前选中的图层 id
   fmt: 'png',
   quality: 92,
   marks: true,
   bleed: false,
+  bleedMM: 3,            // 出血毫米：画面延伸出裁切线，裁切偏一点也不会露白边
   guides: true,
+  foldMarks: false,      // 导出图保留折痕线 + 正面/书脊/背面 分区标注
   exportDir: null,       // null = 每次询问；字符串 = 直接写入该目录
   print: {
     paper: 'A4',         // A3 | A4 | A5 | A6 | B5 | Letter | custom
@@ -690,8 +940,10 @@ const state = {
     mode: 'fill',        // fill 排满 / count 指定份数
     count: 6,
     scale: 100,          // 封面缩放 %
+    comp: 100,           // 打印补偿 %：驱动会缩图时填 >100，抵消「适合页面」的等比缩小
     dpi: 300,            // 拼版输出精度
-    cut: true            // 裁切线
+    cut: true,           // 裁切线
+    guide: false         // 导出图保留裁切虚线（淡灰）
   }
 };
 
@@ -805,9 +1057,27 @@ function updateTrackHint() {
    图片
    ============================================================ */
 function addFiles(files) {
-  const list = [...files].filter(f => /^image\//.test(f.type));
-  if (!list.length) { toast('没有可用的图片文件'); return; }
-  let pending = list.length;
+  const all = [...files];
+  if (!all.length) { toast('没有拿到文件，选择器返回为空'); return; }
+  // 安卓部分选择器拿不到 MIME（f.type 为空），此时退回按扩展名判断，
+  // 否则图片会被当成非图片全部丢弃、而且不给任何提示
+  const IMG_EXT = /\.(jpe?g|png|webp|gif|bmp|avif|tiff?|heic|heif)$/i;
+  const list = all.filter(f => /^image\//i.test(f.type)
+    || (!f.type && IMG_EXT.test(f.name || '')));
+  if (!list.length) {
+    toast(`选中的 ${all.length} 个文件不是图片（类型：${all[0].type || '未知'}）`);
+    return;
+  }
+
+  let pending = list.length, loaded = 0, failMsg = '';
+  const done = () => {
+    if (--pending > 0) return;
+    if (loaded) { renderThumbs(); render(); }
+    if (loaded && !failMsg) toast(`已载入 ${loaded} 张图片`);
+    else if (loaded) toast(`载入 ${loaded} 张，${list.length - loaded} 张失败：${failMsg}`);
+    else toast(`导入失败：${failMsg || '未知原因'}`);
+  };
+
   list.forEach(f => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -815,10 +1085,15 @@ function addFiles(files) {
       img.onload = () => {
         state.images.push({ id: 'i' + Date.now() + Math.random().toString(36).slice(2, 7), name: f.name, src: reader.result, img });
         if (!state.currentImage) state.currentImage = state.images[0].id;
-        if (--pending === 0) { renderThumbs(); render(); toast(`已载入 ${list.length} 张图片`); }
+        loaded++;
+        done();
       };
+      // 解码失败（HEIC、超大图等）以前是静默的，现在明确报出来
+      img.onerror = () => { failMsg = failMsg || `无法解码 ${f.name || '图片'}，试试 JPG / PNG`; done(); };
       img.src = reader.result;
     };
+    // 读取被系统拒绝时以前也是静默的
+    reader.onerror = () => { failMsg = failMsg || `读取被拒绝 ${f.name || ''}`; done(); };
     reader.readAsDataURL(f);
   });
 }
@@ -899,7 +1174,9 @@ function render() {
   }
 
   drawText(c, bw, bh, p);
+  drawLayers(c, bw, bh);
   drawGuides(c, bw, bh, p);
+  drawLayerSelection(c, bw, bh);
   c.restore();
 
   // 界面信息
@@ -922,8 +1199,142 @@ function render() {
 /* ============================================================
    文字排版系统
    ============================================================ */
-const FONT_STACK = '-apple-system, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
-function setFont(c, weight, size) { c.font = `${weight} ${size}px ${FONT_STACK}`; }
+const FONT_STACK = '-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif';
+
+/* ---------- 字体：内置清单 + 本地导入 ----------
+   内置项只写「字体族名」，实际字形取决于系统装了哪个；
+   导入项用 FontFace 注册，数据存 IndexedDB，全程不出本机。 */
+const BUILTIN_FONTS = [
+  { id: 'system', name: '系统默认（黑体）', stack: FONT_STACK },
+  { id: 'hei',    name: '黑体 · 思源黑体', stack: '"Source Han Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", "Heiti SC", sans-serif' },
+  { id: 'song',   name: '宋体 · 思源宋体', stack: '"Songti SC", "STSong", "SimSun", "Source Han Serif SC", "Noto Serif SC", serif' },
+  { id: 'kai',    name: '楷体', stack: '"Kaiti SC", "STKaiti", "KaiTi", "楷体", "TW-Kai", serif' },
+  { id: 'fang',   name: '仿宋', stack: '"FangSong", "STFangsong", "仿宋", "Times New Roman", serif' },
+  { id: 'round',  name: '圆体', stack: '"Yuanti SC", "Hiragino Maru Gothic ProN", "PingFang SC", sans-serif' },
+  { id: 'latin',  name: '西文衬线（Georgia / Times）', stack: 'Georgia, "Times New Roman", Times, "Songti SC", serif' },
+  { id: 'mono',   name: '等宽（Menlo / Consolas）', stack: 'Menlo, Consolas, "SF Mono", "DejaVu Sans Mono", monospace' },
+  { id: 'impact', name: '粗标题（Impact / Arial Black）', stack: 'Impact, "Arial Black", Haettenschweiler, "PingFang SC", sans-serif' }
+];
+
+let customFonts = [];          // { id, name, family, src }
+const FONT_DB = 'acs-fonts', FONT_STORE = 'fonts';
+
+const LETTER_SPACING_OK = (() => {
+  try {
+    const c = document.createElement('canvas').getContext('2d');
+    c.letterSpacing = '7px';
+    return c.letterSpacing === '7px';
+  } catch (e) { return false; }
+})();
+
+function fontStackOf(id) {
+  const b = BUILTIN_FONTS.find(f => f.id === id);
+  if (b) return b.stack;
+  const cf = customFonts.find(f => f.id === id);
+  if (cf) return `"${cf.family}", ${FONT_STACK}`;
+  return FONT_STACK;
+}
+
+/* ---------- IndexedDB：字体文件本地留存 ---------- */
+function fontDB() {
+  return new Promise((resolve, reject) => {
+    let req;
+    try { req = indexedDB.open(FONT_DB, 1); } catch (e) { reject(e); return; }
+    req.onupgradeneeded = () => { req.result.createObjectStore(FONT_STORE, { keyPath: 'id' }); };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('indexedDB 打不开'));
+  });
+}
+async function fontDBAll() {
+  const db = await fontDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(FONT_STORE, 'readonly');
+    const req = tx.objectStore(FONT_STORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function fontDBPut(rec) {
+  const db = await fontDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(FONT_STORE, 'readwrite');
+    tx.objectStore(FONT_STORE).put(rec);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function fontDBDel(id) {
+  const db = await fontDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(FONT_STORE, 'readwrite');
+    tx.objectStore(FONT_STORE).delete(id);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+/** 注册一个字体文件（rec.src 为 dataURL），返回可用的 family 名 */
+async function registerFontFace(rec) {
+  const face = new FontFace(rec.family, `url(${rec.src})`);
+  await face.load();
+  document.fonts.add(face);
+  return rec.family;
+}
+
+async function loadCustomFonts() {
+  try {
+    const list = await fontDBAll();
+    for (const rec of list) {
+      try { await registerFontFace(rec); customFonts.push(rec); } catch (e) { /* 单个坏文件不影响其它 */ }
+    }
+  } catch (e) {
+    // 隐私模式 / 存储被禁：只影响「记住字体」，导入仍可在本次会话内使用
+    console.warn('字体库不可用', e);
+  }
+  fillFontSelects();
+  render();
+}
+
+function fontOptionHTML(sel) {
+  const out = [];
+  for (const f of BUILTIN_FONTS) out.push(`<option value="${f.id}"${f.id === sel ? ' selected' : ''}>${f.name}</option>`);
+  if (customFonts.length) {
+    out.push('<optgroup label="已导入">');
+    for (const f of customFonts) out.push(`<option value="${f.id}"${f.id === sel ? ' selected' : ''}>${f.name}</option>`);
+    out.push('</optgroup>');
+  }
+  return out.join('');
+}
+function fillFontSelects() {
+  const tSel = $('#tFont'), aSel = $('#asFont');
+  if (tSel) { const v = tSel.value || state.text.family; tSel.innerHTML = fontOptionHTML(v); tSel.value = v; }
+  if (aSel) {
+    const L = activeLayer();
+    const v = aSel.value || (L && L.family) || 'system';
+    aSel.innerHTML = fontOptionHTML(v);
+    aSel.value = v;
+  }
+}
+
+/** 统一设置画布字体：family 省略则用模板文字字体（并应用字重偏置 / 斜体 / 字距） */
+function setFont(c, weight, size, family) {
+  const t = state.text;
+  const useTemplate = !family;
+  const fid = useTemplate ? (t.family || 'system') : family;
+  let w = Math.round((weight == null ? 400 : +weight) + (useTemplate ? (+t.weight || 0) : 0));
+  w = Math.max(100, Math.min(900, w));
+  const style = useTemplate && t.italic ? 'italic ' : '';
+  c.font = `${style}${w} ${size}px ${fontStackOf(fid)}`;
+  if (LETTER_SPACING_OK) {
+    const lsp = useTemplate ? (+t.letter || 0) : 0;
+    c.letterSpacing = (lsp ? (lsp / 100 * size).toFixed(2) : '0') + 'px';
+  }
+}
+/** 画 UI 标注等固定文案时用：绕开用户字体与字距 */
+function setUIFont(c, weight, size) {
+  c.font = `${weight} ${size}px ${FONT_STACK}`;
+  if (LETTER_SPACING_OK) c.letterSpacing = '0px';
+}
 
 /** 解析歌曲目录文本 → [{num, title, time}] */
 function parseTracks(raw) {
@@ -1339,20 +1750,349 @@ function drawWrap(c, bw, bh, t, tracks, p) {
   }
 }
 
+function drawLayout(c, bw, bh, t, tracks, layout, p) {
+  if (layout === 'back') drawBack(c, bw, bh, t, tracks);
+  else if (layout === 'label') drawLabel(c, bw, bh, t, tracks);
+  else if (layout === 'spine') drawSpine(c, bw, bh, t);
+  else if (layout === 'wrap') drawWrap(c, bw, bh, t, tracks, p);
+  else drawCover(c, bw, bh, t, tracks);
+}
+
+/**
+ * 竖排：逐字自上而下，列序从右往左（中文传统）。
+ * 标题列最粗最大，艺术家 / 曲目 / 版权依次缩小；某列超出版心高度时整组等比缩。
+ */
+function drawVerticalLayout(c, bw, bh, t, tracks) {
+  const pad = Math.min(bw, bh) * 0.075;
+  const maxH = bh - pad * 2;
+  if (maxH <= 10) return;
+
+  const cols = [];
+  const push = (text, scale, weight, color, opts) => {
+    const s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    if (s) cols.push({ text: s, scale: scale, weight: weight, color: color, opts: opts || {} });
+  };
+  push(t.title, 1, 700, t.color, { bar: t.bar });
+  push(t.artist, 0.42, 500, t.color, {});
+  if (tracks.length) {
+    tracks.slice(0, 12).forEach(tr => {
+      const num = tr.num || (t.number ? String(tr.idx) : '');
+      push((num ? num + ' ' : '') + tr.title, 0.34, 400, t.trackColor, {});
+    });
+  }
+  push(t.credits, 0.3, 400, t.color, {});
+  if (!cols.length) return;
+
+  const base = bh * t.size / 100;
+  const letter = Math.max(-20, Math.min(60, +t.letter || 0)) / 100;
+  const stepRatio = 1.16 * (1 + letter);         // 字与字的纵向步进
+
+  // 先求一个统一缩放：让最长的一列也能装进版心
+  let shrink = 1;
+  for (const col of cols) {
+    const n = [...col.text].length;
+    const need = n * base * col.scale * stepRatio;
+    if (need > maxH) shrink = Math.min(shrink, maxH / need);
+  }
+  shrink = Math.max(0.12, shrink);
+
+  const colW = base * 0.9;                        // 列宽（含列间距）
+  const totalW = cols.length * colW;
+  let xRight;
+  if (t.align === 'left') xRight = pad + totalW;
+  else if (t.align === 'center') xRight = (bw - totalW) / 2 + totalW;
+  else xRight = bw - pad;
+
+  cols.forEach((col, i) => {
+    const fs = Math.max(3, base * col.scale * shrink);
+    const chars = [...col.text];
+    const colH = chars.length * fs * stepRatio;
+    let y;
+    if (t.pos === 'top') y = pad + fs;
+    else if (t.pos === 'bottom') y = bh - pad - colH + fs;
+    else y = (bh - colH) / 2 + fs;
+    const x = xRight - i * colW - fs * 0.15;
+
+    if (col.opts.bar) {
+      c.save();
+      c.fillStyle = 'rgba(12,18,24,.45)';
+      c.fillRect(x - fs * 0.62, y - fs, fs * 1.24, colH + fs * 0.2);
+      c.restore();
+    }
+    setFont(c, col.weight, fs);
+    c.textAlign = 'left';
+    c.textBaseline = 'alphabetic';
+    c.fillStyle = col.color;
+    applyShadow(c, t.shadow, fs, 0.5);
+    chars.forEach((ch, k) => {
+      if (ch === ' ') return;
+      c.fillText(ch, x, y + k * fs * stepRatio);
+    });
+    clearShadow(c);
+    c.globalAlpha = 1;
+  });
+}
+
 function drawText(c, bw, bh, p) {
   const t = state.text;
   if (!t.on) return;
   const tracks = parseTracks(t.tracks);
   const layout = t.layout === 'auto' ? ((p && p.layout) || 'cover') : t.layout;
   const dx = (t.dx || 0) * bw, dy = (t.dy || 0) * bh;
+  const dir = t.dir || 'h';
   c.save();
   if (dx || dy) c.translate(dx, dy);
-  if (layout === 'back') drawBack(c, bw, bh, t, tracks);
-  else if (layout === 'label') drawLabel(c, bw, bh, t, tracks);
-  else if (layout === 'spine') drawSpine(c, bw, bh, t);
-  else if (layout === 'wrap') drawWrap(c, bw, bh, t, tracks, p);
-  else drawCover(c, bw, bh, t, tracks);
+  if (dir === 'v') {
+    drawVerticalLayout(c, bw, bh, t, tracks);
+  } else if (dir === 'r90' || dir === 'r270') {
+    // 整块旋转：在画布中心建立「横宽高互换」的逻辑画布，按常规版式排完再转回去
+    const lw = bh, lh = bw;
+    c.translate(bw / 2, bh / 2);
+    c.rotate(dir === 'r90' ? Math.PI / 2 : -Math.PI / 2);
+    c.translate(-lw / 2, -lh / 2);
+    drawLayout(c, lw, lh, t, tracks, layout, p);
+  } else {
+    drawLayout(c, bw, bh, t, tracks, layout, p);
+  }
   c.restore();
+  if (LETTER_SPACING_OK) c.letterSpacing = '0px';
+}
+
+/* ============================================================
+   素材图层：一张封面里放多张图片 + 多段文字，各自独立排版
+   图层画在「背景图 → 模板文字」之上，按列表顺序从下往上叠。
+   ============================================================ */
+function newLayerId() {
+  return 'L' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+}
+function layerById(id) { return state.layers.find(l => l.id === id) || null; }
+function activeLayer() { return layerById(state.activeLayer); }
+
+function roundRectPath(c, x, y, w, h, r) {
+  const rr = Math.max(0, Math.min(r, Math.min(w, h) / 2));
+  c.beginPath();
+  c.moveTo(x + rr, y);
+  c.lineTo(x + w - rr, y);
+  c.arcTo(x + w, y, x + w, y + rr, rr);
+  c.lineTo(x + w, y + h - rr);
+  c.arcTo(x + w, y + h, x + w - rr, y + h, rr);
+  c.lineTo(x + rr, y + h);
+  c.arcTo(x, y + h, x, y + h - rr, rr);
+  c.lineTo(x, y + rr);
+  c.arcTo(x, y, x + rr, y, rr);
+  c.closePath();
+}
+
+/** 图片图层的显示尺寸（px）：未开拉伸时按原图比例由宽度推高度 */
+function imageLayerSize(L, bw, bh) {
+  const iw = (L.img && L.img.width) || 1;
+  const ih = (L.img && L.img.height) || 1;
+  const w = Math.max(2, (L.w / 100) * bw);
+  const h = L.stretch ? Math.max(2, ((L.h || L.w) / 100) * bh) : w * ih / iw;
+  return { w, h };
+}
+
+function drawImageLayer(c, bw, bh, L) {
+  if (!L.img) return;
+  const { w, h } = imageLayerSize(L, bw, bh);
+  c.save();
+  c.translate((L.x / 100) * bw, (L.y / 100) * bh);
+  c.rotate((L.rot || 0) * Math.PI / 180);
+  c.globalAlpha = Math.max(0.02, Math.min(1, (L.opacity == null ? 100 : L.opacity) / 100));
+  if (L.radius > 0) {
+    roundRectPath(c, -w / 2, -h / 2, w, h, Math.min(w, h) * (L.radius / 100));
+    c.clip();
+  }
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(L.img, -w / 2, -h / 2, w, h);
+  c.restore();
+  L._box = { w, h };
+  L._deg = L.rot || 0;
+}
+
+function setLayerFont(c, L, fs) {
+  const w = Math.max(100, Math.min(900, +L.weight || 400));
+  c.font = `${L.italic ? 'italic ' : ''}${w} ${fs}px ${fontStackOf(L.family || 'system')}`;
+  if (LETTER_SPACING_OK) c.letterSpacing = (((+L.letter || 0) / 100) * fs).toFixed(2) + 'px';
+}
+function layerFontSize(L, bh) { return Math.max(1, ((+L.size || 7) / 100) * bh); }
+
+/** 量一段文字层的排版结果：横排返回行，竖排返回列 */
+function measureTextLayer(c, L, bw, bh) {
+  const fs = layerFontSize(L, bh);
+  setLayerFont(c, L, fs);
+  const lineH = fs * Math.max(0.6, Math.min(4, +L.line || 1.25));
+  const raw = String(L.text == null ? '' : L.text);
+  const segs = raw.split(/\r?\n/);
+  const dir = L.dir || 'h';
+
+  if (dir === 'v') {
+    const step = fs * 1.12 * (1 + Math.max(-20, Math.min(80, +L.letter || 0)) / 100);
+    const cols = segs.map(s => [...s]);
+    const maxChars = Math.max(1, ...cols.map(c2 => c2.length));
+    return { fs, dir, lineH, step, cols, w: cols.length * step, h: maxChars * step };
+  }
+  const maxW = Math.max(fs * 2, bw * 0.94);
+  const lines = [];
+  segs.forEach(seg => {
+    if (!seg) { lines.push(''); return; }
+    splitLines(c, seg, maxW).forEach(ln => lines.push(ln));
+  });
+  const w = Math.max(...lines.map(ln => c.measureText(ln || ' ').width), fs * 0.6);
+  return { fs, dir, lineH, lines, w, h: Math.max(1, lines.length) * lineH };
+}
+
+function drawTextLayer(c, bw, bh, L) {
+  if (!String(L.text || '').trim()) { L._box = { w: 4, h: 4 }; L._deg = 0; return; }
+  const m = measureTextLayer(c, L, bw, bh);
+  const boxW = m.w, boxH = m.h;
+  const deg = (L.rot || 0) + (L.dir === 'r90' ? 90 : L.dir === 'r270' ? -90 : 0);
+
+  c.save();
+  c.translate((L.x / 100) * bw, (L.y / 100) * bh);
+  c.rotate(deg * Math.PI / 180);
+  c.globalAlpha = Math.max(0.02, Math.min(1, (L.opacity == null ? 100 : L.opacity) / 100));
+  c.fillStyle = L.color || '#ffffff';
+  c.textBaseline = 'alphabetic';
+  setLayerFont(c, L, m.fs);
+  applyShadow(c, L.shadow !== false, m.fs, 0.55);
+
+  if (m.dir === 'v') {
+    const top = -boxH / 2;
+    c.textAlign = 'left';
+    m.cols.forEach((chars, ci) => {
+      // 右起排：第 0 行在最右，列宽一个步进
+      const x = -boxW / 2 + (m.cols.length - 1 - ci) * m.step + m.step * 0.06;
+      chars.forEach((ch, k) => {
+        if (ch === ' ') return;
+        c.fillText(ch, x, top + (k + 1) * m.step);
+      });
+    });
+  } else {
+    const left = -boxW / 2;
+    c.textAlign = L.align === 'left' ? 'left' : L.align === 'right' ? 'right' : 'center';
+    const x = L.align === 'left' ? left : L.align === 'right' ? left + boxW : 0;
+    m.lines.forEach((ln, i) => {
+      c.fillText(ln, x, -boxH / 2 + m.lineH * (i + 1) - m.lineH * 0.22);
+    });
+  }
+  clearShadow(c);
+  c.restore();
+
+  L._box = { w: boxW, h: boxH };
+  L._deg = deg;
+  if (LETTER_SPACING_OK) c.letterSpacing = '0px';
+}
+
+function drawLayers(c, bw, bh) {
+  for (const L of state.layers) {
+    if (L.visible === false) continue;
+    c.save();
+    try {
+      if (L.type === 'image') drawImageLayer(c, bw, bh, L);
+      else drawTextLayer(c, bw, bh, L);
+    } catch (err) {
+      // 单个素材坏掉不该拖垮整张封面
+      console.warn('素材图层绘制失败', L && L.name, err);
+    }
+    c.restore();
+  }
+  if (LETTER_SPACING_OK) c.letterSpacing = '0px';
+}
+
+/** 点是否落在图层上（把点逆旋转回图层局部坐标再比矩形） */
+function layerHit(L, bw, bh, px, py) {
+  if (!L._box || L.visible === false) return false;
+  const cx = (L.x / 100) * bw, cy = (L.y / 100) * bh;
+  const a = -(L._deg || 0) * Math.PI / 180;
+  const dx = px - cx, dy = py - cy;
+  const lx = dx * Math.cos(a) - dy * Math.sin(a);
+  const ly = dx * Math.sin(a) + dy * Math.cos(a);
+  return Math.abs(lx) <= L._box.w / 2 && Math.abs(ly) <= L._box.h / 2;
+}
+
+/** 预览里的选中框与手柄（不进导出） */
+function drawLayerSelection(c, bw, bh) {
+  const L = activeLayer();
+  if (!L || !L._box) return;
+  const { w, h } = L._box;
+  const s = Math.max(5, Math.min(bw, bh) * 0.019);
+  c.save();
+  c.translate((L.x / 100) * bw, (L.y / 100) * bh);
+  c.rotate((L._deg || 0) * Math.PI / 180);
+  c.strokeStyle = 'rgba(45,108,223,.95)';
+  c.lineWidth = Math.max(1.4, Math.min(bw, bh) / 480);
+  c.setLineDash([Math.max(4, s * 0.9), Math.max(3, s * 0.6)]);
+  c.strokeRect(-w / 2, -h / 2, w, h);
+  c.setLineDash([]);
+  c.fillStyle = '#ffffff';
+  c.strokeStyle = 'rgba(45,108,223,1)';
+  c.lineWidth = Math.max(1.2, s * 0.16);
+  [[-w / 2, -h / 2], [w / 2, -h / 2], [-w / 2, h / 2], [w / 2, h / 2]].forEach(p => {
+    c.beginPath(); c.rect(p[0] - s / 2, p[1] - s / 2, s, s); c.fill(); c.stroke();
+  });
+  // 顶部旋转柄
+  const ry = -h / 2 - s * 1.7;
+  c.beginPath(); c.moveTo(0, -h / 2); c.lineTo(0, ry); c.stroke();
+  c.beginPath(); c.arc(0, ry, s * 0.62, 0, Math.PI * 2); c.fill(); c.stroke();
+  c.restore();
+  L._handle = { s, ry };
+}
+
+/* ---------- 图层增删 ---------- */
+function addImageLayer(img, name) {
+  const p = state.preset;
+  const px = p ? presetPixels(p) : { w: 800, h: 800 };
+  const iw = img.width || 1, ih = img.height || 1;
+  let w = 46;
+  const hPx = (w / 100) * px.w * ih / iw;
+  if (hPx > px.h * 0.72) w = w * (px.h * 0.72) / hPx;   // 别让素材一进来就溢出画面
+  const L = {
+    id: newLayerId(), type: 'image', name: name || '图片素材',
+    src: img.src, img, x: 50, y: 50, w: Math.max(4, w), h: 30,
+    stretch: false, rot: 0, opacity: 100, radius: 0, visible: true
+  };
+  state.layers.push(L);
+  state.activeLayer = L.id;
+  if (typeof setDragMode === 'function') setDragMode('layer');
+  return L;
+}
+function addTextLayer(text, opts) {
+  const o = opts || {};
+  const L = {
+    id: newLayerId(), type: 'text', name: o.name || '文字素材',
+    text: text == null ? '这里写你想排的字\n可以直接换行' : text,
+    x: 50, y: 50, w: 60, h: 20, size: o.size || 8, family: state.text.family || 'system',
+    weight: o.weight || 400, italic: false, color: o.color || '#ffffff',
+    align: 'center', dir: 'h', letter: 0, line: 1.25,
+    shadow: true, rot: 0, opacity: 100, visible: true
+  };
+  state.layers.push(L);
+  state.activeLayer = L.id;
+  if (typeof setDragMode === 'function') setDragMode('layer');
+  return L;
+}
+function deleteLayer(id) {
+  const i = state.layers.findIndex(l => l.id === id);
+  if (i < 0) return;
+  state.layers.splice(i, 1);
+  if (state.activeLayer === id) state.activeLayer = state.layers.length ? state.layers[state.layers.length - 1].id : null;
+}
+function moveLayer(id, dir) {
+  const i = state.layers.findIndex(l => l.id === id);
+  if (i < 0) return;
+  const L = state.layers[i];
+  if (dir === 'up') {
+    if (i === state.layers.length - 1) return;
+    state.layers.splice(i, 1); state.layers.splice(i + 1, 0, L);
+  } else if (dir === 'down') {
+    if (i === 0) return;
+    state.layers.splice(i, 1); state.layers.splice(i - 1, 0, L);
+  } else if (dir === 'top') {
+    state.layers.splice(i, 1); state.layers.push(L);
+  } else if (dir === 'bottom') {
+    state.layers.splice(i, 1); state.layers.unshift(L);
+  }
 }
 
 function drawGuides(c, bw, bh, p) {
@@ -1375,7 +2115,7 @@ function drawGuides(c, bw, bh, p) {
     ];
     const fs = Math.max(9, bw * 0.011);
     c.save();
-    c.font = `600 ${fs}px ${FONT_STACK}`;
+    setUIFont(c, 600, fs);
     c.textBaseline = 'top';
     c.textAlign = 'center';
     c.fillStyle = 'rgba(226,84,63,.9)';
@@ -1398,17 +2138,81 @@ function drawGuides(c, bw, bh, p) {
 /* ============================================================
    导出
    ============================================================ */
-function renderToBuffer(p) {
+/** 导出用折痕线：灰虚线标出折位（分区文字画在成品之外，见 drawZoneLabels） */
+function drawFoldMarks(c, bw, bh, p) {
+  const folds = p.folds || [];
+  if (!folds.length) return;
+  const mmW = physicalMM(p).w || 0;
+  if (!mmW) return;
+  const k = bw / mmW;                       // px / mm（含导出时的自动缩放）
+  const xs = folds.map(f => f * k).filter(x => x > 2 && x < bw - 2);
+  if (!xs.length) return;
+
+  c.save();
+  c.lineWidth = Math.max(1.5, k * 0.2);
+  c.strokeStyle = 'rgba(120,123,128,.95)';
+  c.setLineDash([k * 1.6, k * 1.0]);
+  for (const x of xs) {
+    c.beginPath(); c.moveTo(x, 0); c.lineTo(x, bh); c.stroke();
+  }
+  c.restore();
+}
+
+/**
+ * 分区标注（正面 / 书脊 / 背面）：整版只在页边距里写一行（贴第一行上方，上方不够就写下方），
+ * 供整张纸的每一列共用，绝不压到画面上（含出血带）。
+ */
+function drawZoneLabels(c, p, x, w, baseY, dpi) {
+  const folds = (p && p.folds) || [];
+  if (folds.length < 2) return;
+  const px = mm => mm / 25.4 * dpi;
+  const mmW = physicalMM(p).w || 0;
+  if (!mmW) return;
+  const k = w / mmW;
+  const xs = folds.map(f => f * k);
+  const zones = [];
+  let prev = 0;
+  for (const fx of xs) { zones.push([prev, fx]); prev = fx; }
+  zones.push([prev, w]);
+  const names = zones.length === 3 ? ['正面', '书脊', '背面']
+    : zones.length === 2 ? ['正面', '背面'] : [];
+  if (!names.length) return;
+
+  const fsMax = px(2.6);
+  c.save();
+  c.textAlign = 'center';
+  c.textBaseline = 'alphabetic';
+  c.fillStyle = 'rgba(74,76,82,.95)';
+  for (let i = 0; i < zones.length && i < names.length; i++) {
+    const [x0, x1] = zones[i];
+    const fs = Math.min(fsMax, (x1 - x0) / 3.2);   // 窄区（如 5.5mm 书脊）自动缩字号
+    if (fs < px(1.5)) continue;
+    setUIFont(c, 600, fs);
+    c.fillText(names[i], x + (x0 + x1) / 2, baseY);
+  }
+  c.restore();
+}
+
+/**
+ * 渲染一张成品图。opts.bleedMM > 0 时，画布四边各多出该宽度的出血带：
+ * 画面按成品边线为锚点向外延伸，裁切偏 1~2mm 也不会露出白边；成品区构图与预览完全一致。
+ */
+function renderToBuffer(p, opts) {
   const { w, h } = presetPixels(p);
   const side = Math.max(w, h);
   let scale = 1;
   if (side > MAX_SIDE || w * h > MAX_PIXELS) scale = Math.min(MAX_SIDE / side, Math.sqrt(MAX_PIXELS / (w * h)));
   const bw = Math.max(1, Math.round(w * scale)), bh = Math.max(1, Math.round(h * scale));
 
+  const mmW = physicalMM(p).w || 1;
+  const bmm = Math.max(0, Math.min(20, +(opts && opts.bleedMM) || 0));
+  const pb = bmm ? Math.max(0, Math.round(bw * bmm / mmW)) : 0;
+  const ew = bw + pb * 2, eh = bh + pb * 2;
+
   const cv = document.createElement('canvas');
-  cv.width = bw; cv.height = bh;
+  cv.width = ew; cv.height = eh;
   const c = cv.getContext('2d');
-  c.fillStyle = state.bg; c.fillRect(0, 0, bw, bh);
+  c.fillStyle = state.bg; c.fillRect(0, 0, ew, eh);
   const im = currentImageObj();
   if (im) {
     const iw = im.img.width, ih = im.img.height;
@@ -1420,11 +2224,31 @@ function renderToBuffer(p) {
     if (av.includes('l')) dx = 0; else if (av.includes('r')) dx = bw - dw;
     if (av.startsWith('t')) dy = 0; else if (av.startsWith('b')) dy = bh - dh;
     dx += state.offsetX * bw; dy += state.offsetY * bh;
+    const paint = () => c.drawImage(im.img, pb + dx, pb + dy, dw, dh);
     c.imageSmoothingQuality = 'high';
-    c.drawImage(im.img, dx, dy, dw, dh);
+    if (pb) {
+      // 出血带：同一构图以成品四边为锚点放大后画出，接缝正好落在成品边线上，
+      // 再把精确构图铺回成品区盖住，保证成品视觉与预览一致
+      const rx = (bw + pb) / bw, ry = (bh + pb) / bh;
+      const edge = (ax, ay, sx, sy) => {
+        c.save(); c.translate(ax, ay); c.scale(sx, sy); c.translate(-ax, -ay);
+        paint(); c.restore();
+      };
+      const cxm = pb + bw / 2, cym = pb + bh / 2;
+      edge(pb + bw, cym, rx, 1);      // 右
+      edge(pb, cym, rx, 1);           // 左
+      edge(cxm, pb, 1, ry);           // 上
+      edge(cxm, pb + bh, 1, ry);      // 下
+    }
+    paint();
   }
+  c.save();
+  c.translate(pb, pb);
   drawText(c, bw, bh, p);
-  return { canvas: cv, w: bw, h: bh };
+  drawLayers(c, bw, bh);
+  if (state.foldMarks) drawFoldMarks(c, bw, bh, p);
+  c.restore();
+  return { canvas: cv, w: ew, h: eh, trimW: bw, trimH: bh, pad: pb, bleedMM: bmm };
 }
 
 async function download(blob, filename, dir) {
@@ -1444,9 +2268,29 @@ async function download(blob, filename, dir) {
 }
 function safeName(s) { return (s || 'cover').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60); }
 
+/** 当前出血宽度（mm，0 = 关闭）：画面延伸出裁切线，裁切偏一点也不露白边 */
+function bleedMMNow() {
+  return state.bleed ? Math.max(0, Math.min(20, +state.bleedMM || 0)) : 0;
+}
+
+/** 出血开关/宽度在「印刷选项」与「打印排版」两处控件间同步 */
+function syncBleedUI() {
+  [['#optBleed', '#optBleedMM'], ['#ppBleed', '#ppBleedMM']].forEach(([cb, num]) => {
+    const a = $(cb), b = $(num);
+    if (a) a.checked = !!state.bleed;
+    if (b) b.value = state.bleedMM;
+  });
+}
+function setBleed(on, mm) {
+  if (on !== undefined) state.bleed = !!on;
+  if (mm !== undefined) state.bleedMM = Math.max(0, Math.min(20, +mm || 0));
+  syncBleedUI();
+  schedulePreview();
+}
+
 function exportOne(p, fmt, dir) {
   return new Promise(resolve => {
-    const { canvas: cv, w, h } = renderToBuffer(p);
+    const { canvas: cv, w, h } = renderToBuffer(p, { bleedMM: bleedMMNow() });
     if (fmt === 'pdf') { printPDF(p, cv); resolve(); return; }
     const mime = fmt === 'jpg' ? 'image/jpeg' : 'image/png';
     cv.toBlob(async blob => {
@@ -1459,23 +2303,33 @@ function exportOne(p, fmt, dir) {
 
 function printPDF(p, cv) {
   const mm = physicalMM(p);
-  const bleed = state.bleed ? 3 : 0;
+  const bleed = state.bleed ? bleedMMNow() : 0;
   const wmm = mm.w + bleed * 2, hmm = mm.h + bleed * 2;
   const url = cv.toDataURL('image/jpeg', 0.94);
-  const marks = state.marks ? `
-    <svg class="mk" viewBox="0 0 100 100" preserveAspectRatio="none">
+  // 裁切角标：有出血时贴在成品线外侧（落在出血带里）；无出血时按老样式贴在纸角
+  const off = 0.5, len = Math.min(2.6, Math.max(0.8, bleed - off - 0.2));
+  const marks = !state.marks ? '' : bleed > 1 ? `
+    <svg class="mk" viewBox="0 0 ${wmm} ${hmm}" preserveAspectRatio="none">
       <g stroke="#000" stroke-width="0.25" fill="none">
-        <path d="M0,3 L6,3 M3,0 L3,6"/><path d="M100,3 L94,3 M97,0 L97,6"/>
-        <path d="M0,97 L6,97 M3,100 L3,94"/><path d="M100,97 L94,97 M97,100 L97,94"/>
-      </g></svg>` : '';
+        <path d="M${bleed - off - len},${bleed} L${bleed - off},${bleed} M${bleed},${bleed - off - len} L${bleed},${bleed - off}"/>
+        <path d="M${wmm - bleed + off},${bleed} L${wmm - bleed + off + len},${bleed} M${wmm - bleed},${bleed - off - len} L${wmm - bleed},${bleed - off}"/>
+        <path d="M${bleed - off - len},${hmm - bleed} L${bleed - off},${hmm - bleed} M${bleed},${hmm - bleed + off} L${bleed},${hmm - bleed + off + len}"/>
+        <path d="M${wmm - bleed + off},${hmm - bleed} L${wmm - bleed + off + len},${hmm - bleed} M${wmm - bleed},${hmm - bleed + off} L${wmm - bleed},${hmm - bleed + off + len}"/>
+      </g>
+    </svg>` : `
+    <svg class="mk" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <g stroke="#000" stroke-width="0.45" fill="none">
+        <path d="M0,2.6 L8,2.6 M2.6,0 L2.6,8"/><path d="M100,2.6 L92,2.6 M97.4,0 L97.4,8"/>
+        <path d="M0,97.4 L8,97.4 M2.6,100 L2.6,92"/><path d="M100,97.4 L92,97.4 M97.4,100 L97.4,92"/>
+      </g></svg>`;
   const w = window.open('', '_blank');
   if (!w) { toast('请允许弹出窗口后重试'); return; }
   w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${p.name}</title><style>
     @page { size: ${wmm}mm ${hmm}mm; margin: 0; }
     html,body { margin:0; padding:0; }
     .box { position:relative; width:${wmm}mm; height:${hmm}mm; overflow:hidden; }
-    .box img { position:absolute; left:${bleed}mm; top:${bleed}mm; width:${mm.w}mm; height:${mm.h}mm; display:block; }
-    svg.mk { position:absolute; inset:0; width:100%; height:100%; }
+    .box img { position:absolute; left:0; top:0; width:${wmm}mm; height:${hmm}mm; display:block; }
+    svg.mk { position:absolute; left:0; top:0; width:100%; height:100%; }
   </style></head><body><div class="box"><img src="${url}">${marks}</div></body></html>`);
   w.document.close();
   setTimeout(() => { try { w.focus(); w.print(); } catch (e) { toast('打印失败'); } }, 350);
@@ -1508,7 +2362,8 @@ function planImposition(p) {
   const base = paperBase();
   const mm = physicalMM(p);
   const k = Math.max(10, Math.min(400, +cfg.scale || 100)) / 100;
-  const cellW = mm.w * k, cellH = mm.h * k;
+  const comp = Math.max(80, Math.min(130, +cfg.comp || 100)) / 100;   // 打印补偿
+  const cellW = mm.w * k * comp, cellH = mm.h * k * comp;
   const margin = Math.max(0, +cfg.margin || 0);
   const gap = Math.max(0, +cfg.gap || 0);
 
@@ -1541,7 +2396,7 @@ function planImposition(p) {
   return {
     pw: o.pw, ph: o.ph, landscape, margin, gap, cellW, cellH,
     cols: o.cols, rows: o.rows, perSheet, total, sheetsCount,
-    scale: k, coverMM: mm, paperKey,
+    scale: k, comp, coverMM: mm, paperKey,
     baseLabel: cfg.paper === 'custom' ? `自定义 ${Math.round(o.pw)}×${Math.round(o.ph)}mm`
       : `${cfg.paper} ${landscape ? '横向' : '纵向'} ${Math.round(o.pw)}×${Math.round(o.ph)}mm`
   };
@@ -1558,27 +2413,35 @@ function sheetDpi(plan, prefer) {
   return 120;
 }
 
-function drawCutMarks(c, x, y, w, h, dpi, gapPx) {
+/** 裁切角标：room 为该格四边朝外可用的像素空间（间距一半，或到纸边的页边距） */
+function drawCutMarks(c, x, y, w, h, dpi, room) {
   const mm = v => v / 25.4 * dpi;
-  const off = mm(0.6);
-  // 裁切线长度受间距约束，避免压到相邻封面；间距足够时给足 4mm
-  const len = Math.max(mm(0.8), Math.min(mm(4), (gapPx || mm(8)) / 2 - off));
+  const off = mm(0.5);      // 离裁切线的小缺口，避免墨迹压到成品
+  const maxLen = mm(5);
+  const rm = room || {};
+  // 外侧有页边距时给满 5mm；格与格之间只占满半个间距，两侧角标接起来就是一条通线
+  const lenFor = r => Math.max(mm(1.2), Math.min(maxLen, Math.max(0, (r || 0) - off)));
+  const lx = lenFor(rm.l), rx = lenFor(rm.r), ty = lenFor(rm.t), by = lenFor(rm.b);
   c.save();
   c.strokeStyle = '#000000';
-  c.lineWidth = Math.max(1, Math.round(mm(0.35)));
+  c.lineCap = 'butt';
+  c.lineWidth = Math.max(2, Math.round(mm(0.45)));
   // 方向朝外：左列向左、右列向右、上行向上、下行向下，角标才落在成品外
-  const corners = [[x, y, -1, -1], [x + w, y, 1, -1], [x, y + h, -1, 1], [x + w, y + h, 1, 1]];
-  for (const [cx, cy, sx, sy] of corners) {
+  const corners = [
+    [x, y, -1, -1, lx, ty], [x + w, y, 1, -1, rx, ty],
+    [x, y + h, -1, 1, lx, by], [x + w, y + h, 1, 1, rx, by]
+  ];
+  for (const [cx, cy, sx, sy, lh, lv] of corners) {
     c.beginPath();
-    c.moveTo(cx + sx * off, cy); c.lineTo(cx + sx * (off + len), cy);
-    c.moveTo(cx, cy + sy * off); c.lineTo(cx, cy + sy * (off + len));
+    c.moveTo(cx + sx * off, cy); c.lineTo(cx + sx * (off + lh), cy);
+    c.moveTo(cx, cy + sy * off); c.lineTo(cx, cy + sy * (off + lv));
     c.stroke();
   }
   c.restore();
 }
 
 /** 生成第 sheetIndex 页拼版画布；opts.outline 只在预览时标注裁切边界 */
-function drawSheet(plan, sheetIndex, coverCanvas, dpi, opts) {
+function drawSheet(plan, sheetIndex, cover, dpi, opts) {
   const px = mm => mm / 25.4 * dpi;
   const W = Math.max(1, Math.round(px(plan.pw)));
   const H = Math.max(1, Math.round(px(plan.ph)));
@@ -1600,21 +2463,59 @@ function drawSheet(plan, sheetIndex, coverCanvas, dpi, opts) {
   const ox = Math.max(px(plan.margin), Math.round((W - blockW) / 2));
   const oy = Math.max(px(plan.margin), Math.round((H - blockH) / 2));
 
+  // 封面画布带出血时，四边各多出 pad 像素，按成品宽度换算到本页的 px
+  const padX = cover.pad ? cover.pad * (cw / cover.trimW) : 0;
+  const padY = cover.pad ? cover.pad * (ch / cover.trimH) : 0;
+  // 出血最多吃到格间留白为止，绝不盖住邻格的成品区
+  const capX = Math.min(padX, gp), capY = Math.min(padY, gp);
+
   c.imageSmoothingQuality = 'high';
   for (let i = 0; i < n; i++) {
     const r = Math.floor(i / cols), col = i % cols;
     const x = Math.round(ox + col * (cw + gp));
     const y = Math.round(oy + r * (ch + gp));
     const w = Math.round(cw), hgt = Math.round(ch);
-    c.drawImage(coverCanvas, x, y, w, hgt);
-    if (state.print.cut) drawCutMarks(c, x, y, w, hgt, dpi, gp);
-    if (opts && opts.outline) {
+    if (padX > 0.5 || padY > 0.5) {
       c.save();
-      c.strokeStyle = 'rgba(226,84,63,.75)';
-      c.lineWidth = Math.max(1, dpi / 150);
+      if (capX < padX || capY < padY) {
+        c.beginPath();
+        c.rect(x - capX, y - capY, w + capX * 2, hgt + capY * 2);
+        c.clip();
+      }
+      c.drawImage(cover.canvas, x - padX, y - padY, w + padX * 2, hgt + padY * 2);
+      c.restore();
+    } else {
+      c.drawImage(cover.canvas, x, y, w, hgt);
+    }
+    if (state.print.cut) {
+      // 块的最外一圈有页边距可用，中间格只占半个间距
+      drawCutMarks(c, x, y, w, hgt, dpi, {
+        l: col === 0 ? ox : gp / 2,
+        r: col === cols - 1 ? W - (x + w) : gp / 2,
+        t: r === 0 ? oy : gp / 2,
+        b: r === usedRows - 1 ? H - (y + hgt) : gp / 2
+      });
+    }
+    if (opts && opts.outline) {
+      // 预览用红色；导出可选淡灰，方便看清裁切位置又不喧宾夺主
+      c.save();
+      c.strokeStyle = opts.outlineColor || 'rgba(226,84,63,.75)';
+      c.lineWidth = Math.max(1, dpi / 120);
       c.setLineDash([dpi / 22, dpi / 30]);
       c.strokeRect(x + 0.5, y + 0.5, w - 1, hgt - 1);
       c.restore();
+    }
+  }
+  // 分区标注：整版只在页边距写一行（第一行上方；上方被出血吃掉就写下方），不重复、不压画面
+  if (state.foldMarks) {
+    const need = px(3.6);
+    const roomTop = oy - padY, roomBottom = H - (oy + blockH) - padY;
+    const baseY = roomTop >= need ? oy - padY - px(1.0)
+      : roomBottom >= need ? oy + blockH + padY + px(3.0) : null;
+    if (baseY !== null) {
+      for (let col = 0; col < cols; col++) {
+        drawZoneLabels(c, state.preset, Math.round(ox + col * (cw + gp)), Math.round(cw), Math.round(baseY), dpi);
+      }
     }
   }
   return cv;
@@ -1656,9 +2557,9 @@ function renderSheetPreview() {
     return;
   }
 
-  const cover = renderToBuffer(state.preset);
+  const cover = renderToBuffer(state.preset, { bleedMM: bleedMMNow() });
   const dpi = cv.width / (plan.pw / 25.4);
-  const d = drawSheet(plan, 0, cover.canvas, dpi, { outline: true });
+  const d = drawSheet(plan, 0, cover, dpi, { outline: true });
   c.drawImage(d, 0, 0);
 
   // 纸面边界
@@ -1672,8 +2573,16 @@ function renderSheetPreview() {
   sum.innerHTML =
     `<b>${plan.baseLabel}</b><br>` +
     `封面 <b>${plan.coverMM.w.toFixed(1)} × ${plan.coverMM.h.toFixed(1)} mm</b>（${Math.round(plan.scale * 100)}%）<br>` +
+    `单格输出 <b>${plan.cellW.toFixed(1)} × ${plan.cellH.toFixed(1)} mm</b>` +
+      (Math.abs(plan.comp - 1) > 0.0005 ? `　<span class="tip">含打印补偿 ${(plan.comp * 100).toFixed(1)}%</span>` : '') + `<br>` +
     `每张 <b>${plan.cols} 列 × ${plan.rows} 行 = ${n} 个</b>，共 <b>${plan.total}</b> 个${extra}` +
-    `<br><span class="tip">红色虚线为裁切位置（仅预览显示），导出图带黑色角标</span>`;
+    `<br><span class="tip">红色虚线为裁切位置` +
+    (state.print.guide ? '，导出图以<b style="color:#9a9c9f">淡灰虚线</b>保留' : '（仅预览显示，导出图不含虚线）') + '；' +
+    (state.print.cut ? '导出图带黑色角标，角标最长 5mm</span>' : '<b>导出图不带角标（裁切线已关闭）</b></span>') +
+    (bleedMMNow() ? `<br><span class="tip">画面出血 <b>${bleedMMNow()}mm</b>：画面已延伸出裁切线` +
+      (plan.gap >= bleedMMNow() ? '，裁切偏一点也不露白边' : `，但格间距只有 ${plan.gap}mm，超出的部分被截掉`) + '</span>' : '') +
+    (state.foldMarks ? '<br><span class="tip">分区标注写在页边距里、不压画面' +
+      (plan.margin < 3.8 + bleedMMNow() ? '（页边距不够，标注会写到下方或省略）' : '') + '</span>' : '');
 }
 
 /* ---- 导出拼版 ---- */
@@ -1686,10 +2595,12 @@ async function exportSheet(kind) {
   toast(`正在生成拼版（${plan.sheetsCount} 页）…`);
   await new Promise(r => setTimeout(r, 60));
 
-  const cover = renderToBuffer(state.preset);
+  const cover = renderToBuffer(state.preset, { bleedMM: bleedMMNow() });
   const dpi = sheetDpi(plan, +state.print.dpi);
+  // 勾了「导出裁切虚线」时，PNG / JPG / PDF 三条路径统一走淡灰虚线
+  const sheetOpts = state.print.guide ? { outline: true, outlineColor: 'rgba(120,123,128,.95)' } : null;
   const sheets = [];
-  for (let i = 0; i < plan.sheetsCount; i++) sheets.push(drawSheet(plan, i, cover.canvas, dpi));
+  for (let i = 0; i < plan.sheetsCount; i++) sheets.push(drawSheet(plan, i, cover, dpi, sheetOpts));
 
   const base = `${safeName(state.preset.name)}_${plan.paperKey}_${plan.cols}x${plan.rows}`;
 
@@ -1708,13 +2619,20 @@ async function exportSheet(kind) {
     // 浏览器兜底：打开打印窗口，页面尺寸跟随所选纸张
     const w = window.open('', '_blank');
     if (!w) { toast('请允许弹出窗口后重试'); return; }
+    // 多页拼版必须逐张输出，否则只会打印第一页
+    const imgs = sheets.map(s => `<img src="${s.toDataURL('image/jpeg', 0.94)}">`).join('');
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${base}</title><style>
       @page { size: ${plan.pw}mm ${plan.ph}mm; margin: 0; }
       html,body { margin:0; padding:0; }
-      img { display:block; width:${plan.pw}mm; height:${plan.ph}mm; }
-    </style></head><body><img src="${sheets[0].toDataURL('image/jpeg', 0.94)}"></body></html>`);
+      img { display:block; width:${plan.pw}mm; height:${plan.ph}mm; page-break-after:always; }
+      img:last-child { page-break-after:auto; }
+    </style></head><body>${imgs}</body></html>`);
     w.document.close();
-    setTimeout(() => { try { w.focus(); w.print(); } catch (e) { toast('打印失败'); } }, 350);
+    setTimeout(() => {
+      try { w.focus(); w.print(); } catch (e) { toast('打印失败'); }
+      if (sheets.length > 1) toast(`共 ${sheets.length} 页；打印对话框里请把「缩放」设为 100%「实际大小」`);
+      else toast('打印对话框里请把「缩放」设为 100%「实际大小」');
+    }, 350);
     return;
   }
 
@@ -1726,6 +2644,190 @@ async function exportSheet(kind) {
     }, 'image/png'));
   }
   toast(`已导出 ${sheets.length} 张拼版图（${dpi} dpi）`);
+}
+
+/* ============================================================
+   校准页：按任意画幅输出 1:1 标尺，用来反查打印机缩放
+   量出标尺实际长度 → 填入「打印补偿」→ 拼版按比例放大
+   ============================================================ */
+/** 校准页的纸张规格（跟随下拉，方向跟随当前打印设置） */
+function calibSpec() {
+  const key = ($('#calibSize') && $('#calibSize').value) || state.print.paper || 'A4';
+  const base = key === 'custom'
+    ? { w: Math.max(20, +state.print.customW || 210), h: Math.max(20, +state.print.customH || 297) }
+    : (PAPER[key] || PAPER.A4);
+  let w = base.w, h = base.h;
+  if (key === state.print.paper && state.print.orient === 'landscape' && w < h) { const t = w; w = h; h = t; }
+  return { key, name: key === 'custom' ? '自定义' : key, w, h };
+}
+
+/** 横向标尺长度：取整到 10mm，上限 100mm */
+function calibLen(w) { return Math.max(20, Math.min(100, Math.floor((w - 16) / 10) * 10)); }
+
+function drawCalibration(spec, dpi) {
+  const pw = spec.w, ph = spec.h;
+  const d = dpi || 300;
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(pw / 25.4 * d));
+  cv.height = Math.max(1, Math.round(ph / 25.4 * d));
+  const c = cv.getContext('2d');
+  const s = d / 25.4;
+  c.setTransform(s, 0, 0, s, 0, 0);          // 1 个单位 = 1mm
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, pw, ph);
+
+  const M = 8, INK = '#1d1b18', DIM = '#75726c', RED = '#b23a26';
+  const font = (mm, w) => `${w || 400} ${mm}px "PingFang SC",-apple-system,"Helvetica Neue",sans-serif`;
+  c.textBaseline = 'alphabetic';
+
+  // 标题
+  c.fillStyle = INK; c.font = font(4.2, 600);
+  c.fillText('打印校准页 · 1:1', M, M + 3.6);
+  c.fillStyle = DIM; c.font = font(2.7, 400);
+  c.fillText(`${spec.name} ${Math.round(pw)}×${Math.round(ph)}mm · 打印时选「实际大小 / 100%」，关掉「适合页面」`,
+    M, M + 8.8, pw - 2 * M);
+
+  const ry = M + 15;                          // 横向标尺基线
+  const Lh = calibLen(pw);
+  const hRuler = (y, len) => {
+    c.fillStyle = INK; c.strokeStyle = INK; c.lineWidth = 0.22;
+    c.beginPath(); c.moveTo(M, y); c.lineTo(M + len, y); c.stroke();
+    c.textAlign = 'center';
+    for (let v = 0; v <= len; v++) {
+      const big = v % 10 === 0, mid = v % 5 === 0;
+      c.lineWidth = big ? 0.22 : 0.12;
+      c.beginPath(); c.moveTo(M + v, y); c.lineTo(M + v, y - (big ? 3.2 : mid ? 2.1 : 1.2)); c.stroke();
+      if (big) { c.font = font(2.4, 500); c.fillText(String(v), M + v, y + 3.4); }
+    }
+    c.textAlign = 'left';
+  };
+  hRuler(ry, Lh);
+  c.font = font(2.4, 500); c.fillText('mm', M + Lh + 2.2, ry + 3.4);
+
+  // 判读提示
+  c.fillStyle = DIM; c.font = font(2.5, 400);
+  c.fillText(`① 这条标尺应长 ${Lh}mm，量短了就是打印机在缩图`, M, ry + 9, pw - 2 * M);
+  c.fillText('② 把实测读数填进「打印补偿」，成品与圆随之等比放大', M, ry + 13.2, pw - 2 * M);
+
+  // 竖向标尺（查是否只有单向缩）
+  const Lv = Math.max(20, Math.min(100, Math.floor((ph - ry - 30) / 10) * 10));
+  const rx = pw - M;
+  c.strokeStyle = INK; c.lineWidth = 0.22;
+  c.beginPath(); c.moveTo(rx, ry); c.lineTo(rx, ry + Lv); c.stroke();
+  for (let v = 0; v <= Lv; v++) {
+    const big = v % 10 === 0, mid = v % 5 === 0;
+    c.lineWidth = big ? 0.22 : 0.12;
+    c.beginPath(); c.moveTo(rx, ry + v); c.lineTo(rx - (big ? 3.2 : mid ? 2.1 : 1.2), ry + v); c.stroke();
+    if (v % 20 === 0) {
+      c.font = font(2.4, 500); c.fillStyle = INK; c.textAlign = 'right';
+      c.fillText(String(v), rx - 4.4, ry + v + 0.9);
+    }
+  }
+  c.textAlign = 'left'; c.fillStyle = DIM;
+
+  // 内容区：MD 贴标方框 + ⌀64 碟片 + 25mm 正方校验块
+  const top = ry + 17, bottom = ph - M - 30, room = bottom - top;
+
+  if (room >= 56) {
+    // 25mm 正方校验块（画幅太小时省略，避免与页脚挤在一起）
+    c.strokeStyle = INK; c.lineWidth = 0.2;
+    c.strokeRect(M, ph - M - 25, 25, 25);
+    c.font = font(2.3, 400); c.fillStyle = DIM;
+    c.fillText('25mm（应正方）', M, ph - M - 27.4);
+    const cx = pw / 2;
+    const lean = room >= 110;
+    const cy = lean
+      ? Math.max(top + 26.4, Math.min(bottom - 26.4, top + room * 0.32))
+      : Math.max(top + 26.4, Math.min(bottom - 26.4, top + room / 2));
+    if (room >= 70) {
+      c.save();
+      c.setLineDash([2, 1.6]);
+      c.strokeStyle = RED; c.lineWidth = 0.2;
+      c.beginPath(); c.arc(cx, cy, 32, 0, Math.PI * 2); c.stroke();
+      c.restore();
+      c.font = font(2.3, 400); c.fillStyle = RED;
+      c.fillText('⌀64 碟片', cx + 19, cy + 31);
+      c.fillStyle = DIM;
+    }
+    c.strokeStyle = INK; c.lineWidth = 0.3;
+    c.strokeRect(cx - 17.85, cy - 26.4, 35.7, 52.8);
+    c.textAlign = 'center';
+    c.font = font(2.8, 500); c.fillStyle = INK;
+    c.fillText('35.7 × 52.8', cx, cy - 1.2);
+    c.font = font(2.2, 400); c.fillStyle = DIM;
+    c.fillText('MD 盘面贴标', cx, cy + 4);
+    c.textAlign = 'left';
+
+    if (lean) {
+      // 大画幅：中段再放一条标尺，并把判读说明放到底部，避免大片空白
+      const y2 = Math.max(cy + 42, top + room * 0.78);
+      if (y2 + 6 < ph - M - 34) {
+        hRuler(y2, Lh);
+        c.font = font(2.5, 400); c.fillStyle = DIM;
+        c.fillText('本页所有数字均为实际毫米。多处标尺读数不一致时，先查打印驱动的「缩放 / 适应页面」设置。',
+          M, ph - M - 40, pw - 2 * M);
+      }
+    }
+  } else {
+    c.font = font(2.5, 400); c.fillStyle = DIM;
+    c.fillText('此画幅横向空间不足，仅输出标尺；要量方框请选纵向或更大纸张', M, top + 4, pw - 2 * M);
+  }
+
+  // 页脚
+  c.font = font(2.3, 400); c.fillStyle = DIM;
+  c.fillText('专辑封面制作所 · 校准页', M, ph - 3.4);
+  c.textAlign = 'right';
+  c.fillText(`期望：标尺与钢尺一致 · ${Math.round(pw)}×${Math.round(ph)}mm`, pw - M, ph - 3.4);
+  c.textAlign = 'left';
+  return cv;
+}
+
+function buildCalibSizes() {
+  const sel = $('#calibSize');
+  if (!sel || sel.options.length) return;
+  const list = [['A4', 'A4 · 210×297'], ['A3', 'A3 · 297×420'], ['A5', 'A5 · 148×210'],
+    ['A6', 'A6 · 105×148'], ['B5', 'B5 · 176×250'], ['Letter', 'Letter · 215.9×279.4'], ['custom', '自定义（用上面的尺寸）']];
+  sel.innerHTML = list.map(([v, t]) => `<option value="${v}">${t}</option>`).join('');
+  sel.value = state.print.paper || 'A4';
+}
+
+function updateCompHint() {
+  const el = $('#ppCompHint');
+  if (!el) return;
+  const Lh = calibLen(calibSpec().w);
+  const comp = +state.print.comp || 100;
+  el.textContent = Math.abs(comp - 100) < 0.05
+    ? `打印机缩图时用：先出校准页，量那条 ${Lh}mm 标尺，把读数填右边自动算补偿`
+    : `补偿 ${comp.toFixed(1)}%：拼版按此放大，缩小 ${(100 - 100 / (comp / 100)).toFixed(1)}% 后回到真实尺寸`;
+}
+
+async function exportCalibration() {
+  const spec = calibSpec();
+  const cv = drawCalibration(spec, 300);
+  const dataUrl = cv.toDataURL('image/jpeg', 0.95);
+  const base = `校准页_${spec.key}_${Math.round(spec.w)}x${Math.round(spec.h)}`;
+  if (!(window.desktop && window.desktop.printPDF) && window.AndroidBridge) {
+    toast('校准页请在电脑版导出：手机版打不了印刷 PDF');
+    return;
+  }
+  if (window.desktop && window.desktop.printPDF) {
+    const res = await window.desktop.printPDF({
+      sheets: [{ dataUrl, mmW: spec.w, mmH: spec.h }],
+      paperW: spec.w, paperH: spec.h, name: base, dir: state.exportDir || undefined
+    });
+    if (res && res.ok) toast('校准页 PDF 已保存：' + String(res.path).split('/').pop());
+    else if (res && res.reason === 'canceled') toast('已取消');
+    else toast('校准页生成失败：' + ((res && res.reason) || '未知错误'));
+    return;
+  }
+  const w = window.open('', '_blank');
+  if (!w) { toast('请允许弹出窗口后重试'); return; }
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${base}</title><style>
+    @page { size: ${spec.w}mm ${spec.h}mm; margin: 0; }
+    html,body { margin:0; padding:0; }
+    img { display:block; width:${spec.w}mm; height:${spec.h}mm; }
+  </style></head><body><img src="${dataUrl}"></body></html>`);
+  w.document.close();
+  setTimeout(() => { try { w.focus(); w.print(); } catch (e) { toast('打印失败'); } }, 350);
 }
 
 /* ============================================================
@@ -1753,8 +2855,95 @@ function syncTextOffsetUI() {
   if ($('#tDy')) { $('#tDy').value = py; $('#tDyVal').textContent = py.toFixed(1) + '%'; }
 }
 
+/* ---------- 素材图层的画布交互（移动 / 缩放 / 旋转） ---------- */
+let layerDrag = null;
+
+/** client 坐标 → 画布像素坐标（canvas 有 CSS 缩放） */
+function canvasPoint(e) {
+  const r = canvas.getBoundingClientRect();
+  return {
+    x: (e.clientX - r.left) / (r.width || 1) * canvas.width,
+    y: (e.clientY - r.top) / (r.height || 1) * canvas.height,
+    rect: r
+  };
+}
+/** 画布坐标 → 图层局部坐标（去掉中心偏移与旋转） */
+function toLayerLocal(L, bw, bh, px, py) {
+  const cx = (L.x / 100) * bw, cy = (L.y / 100) * bh;
+  const a = -(L._deg || 0) * Math.PI / 180;
+  const dx = px - cx, dy = py - cy;
+  return { lx: dx * Math.cos(a) - dy * Math.sin(a), ly: dx * Math.sin(a) + dy * Math.cos(a) };
+}
+function hitLayerHandle(L, bw, bh, px, py) {
+  if (!L || !L._box) return null;
+  const { w, h } = L._box;
+  const tol = Math.max(6, Math.min(bw, bh) * 0.028);
+  const p = toLayerLocal(L, bw, bh, px, py);
+  const corners = [
+    { k: 'tl', x: -w / 2, y: -h / 2 }, { k: 'tr', x: w / 2, y: -h / 2 },
+    { k: 'bl', x: -w / 2, y: h / 2 }, { k: 'br', x: w / 2, y: h / 2 }
+  ];
+  for (const cn of corners) {
+    if (Math.abs(p.lx - cn.x) <= tol && Math.abs(p.ly - cn.y) <= tol) return { mode: 'scale', corner: cn.k };
+  }
+  const ry = -h / 2 - (L._handle ? L._handle.s * 1.7 : tol * 2);
+  if (Math.hypot(p.lx, p.ly - ry) <= tol * 1.4) return { mode: 'rotate' };
+  return null;
+}
+/** 从上往下找命中的图层（数组末尾 = 最上层） */
+function hitTopLayer(bw, bh, px, py) {
+  for (let i = state.layers.length - 1; i >= 0; i--) {
+    const L = state.layers[i];
+    if (L.visible === false) continue;
+    if (layerHit(L, bw, bh, px, py)) return L;
+  }
+  return null;
+}
+
 canvas.addEventListener('pointerdown', e => {
   if (!state.preset) return;
+  const pt = canvasPoint(e);
+  const bw = canvas.width, bh = canvas.height;
+
+  // 「拖素材」模式下图层优先：先判选中层的手柄，再判最上层本体
+  if (dragMode === 'layer' && state.layers.length && !e.shiftKey) {
+    const act = activeLayer();
+    const hp = act ? hitLayerHandle(act, bw, bh, pt.x, pt.y) : null;
+    if (hp && hp.mode === 'rotate') {
+      const cx = (act.x / 100) * bw, cy = (act.y / 100) * bh;
+      layerDrag = {
+        mode: 'rotate', id: act.id,
+        startAngle: Math.atan2(pt.y - cy, pt.x - cx) * 180 / Math.PI,
+        startRot: act.rot || 0
+      };
+      canvas.setPointerCapture(e.pointerId);
+      canvas.classList.add('dragging');
+      return;
+    }
+    if (hp && hp.mode === 'scale' && act) {
+      const cx = (act.x / 100) * bw, cy = (act.y / 100) * bh;
+      layerDrag = {
+        mode: 'scale', id: act.id,
+        startDist: Math.max(1, Math.hypot(pt.x - cx, pt.y - cy)),
+        startW: act.w, startSize: act.size, startH: act.h
+      };
+      canvas.setPointerCapture(e.pointerId);
+      canvas.classList.add('dragging');
+      return;
+    }
+    const hit = hitTopLayer(bw, bh, pt.x, pt.y);
+    if (hit) {
+      state.activeLayer = hit.id;
+      renderLayerList(); syncLayerPanel();
+      layerDrag = { mode: 'move', id: hit.id, startX: hit.x, startY: hit.y };
+      canvas.setPointerCapture(e.pointerId);
+      canvas.classList.add('dragging');
+      dragX = e.clientX; dragY = e.clientY;
+      render();
+      return;
+    }
+  }
+
   // Shift 临时反转当前拖动对象，避免来回点按钮
   const wantText = e.shiftKey ? dragMode !== 'text' : dragMode === 'text';
   let what = wantText ? 'text' : 'image';
@@ -1770,6 +2959,37 @@ canvas.addEventListener('pointerdown', e => {
   dragX = e.clientX; dragY = e.clientY;
 });
 canvas.addEventListener('pointermove', e => {
+  if (layerDrag) {
+    const L = layerById(layerDrag.id);
+    if (!L) { layerDrag = null; return; }
+    const pt = canvasPoint(e);
+    const bw = canvas.width, bh = canvas.height;
+    const cx = (L.x / 100) * bw, cy = (L.y / 100) * bh;
+
+    if (layerDrag.mode === 'move') {
+      L.x = clamp(layerDrag.startX + (e.clientX - dragX) / (pt.rect.width || 1) * 100, -30, 130);
+      L.y = clamp(layerDrag.startY + (e.clientY - dragY) / (pt.rect.height || 1) * 100, -30, 130);
+      dragX = e.clientX; dragY = e.clientY;
+    } else if (layerDrag.mode === 'scale') {
+      const d = Math.max(1, Math.hypot(pt.x - cx, pt.y - cy));
+      const k = d / layerDrag.startDist;
+      if (L.type === 'image') {
+        L.w = clamp(layerDrag.startW * k, 1, 400);
+        if (L.stretch) L.h = clamp(layerDrag.startH * k, 1, 400);
+      } else {
+        L.size = clamp(layerDrag.startSize * k, 0.5, 80);
+      }
+    } else if (layerDrag.mode === 'rotate') {
+      const a = Math.atan2(pt.y - cy, pt.x - cx) * 180 / Math.PI;
+      let deg = layerDrag.startRot + (a - layerDrag.startAngle);
+      if (e.shiftKey) deg = Math.round(deg / 15) * 15;
+      while (deg > 180) deg -= 360;
+      while (deg < -180) deg += 360;
+      L.rot = Math.round(deg);
+    }
+    syncLayerPanel(); render();
+    return;
+  }
   if (!dragging) return;
   const r = canvas.getBoundingClientRect();
   if (dragWhat === 'text') {
@@ -1783,16 +3003,45 @@ canvas.addEventListener('pointermove', e => {
   dragX = e.clientX; dragY = e.clientY;
   render();
 });
-const endDrag = () => { dragging = false; canvas.classList.remove('dragging', 'drag-text'); };
+const endDrag = () => {
+  layerDrag = null;
+  dragging = false;
+  canvas.classList.remove('dragging', 'drag-text');
+};
+
+/* 选中图层后的键盘操作：方向键微调 / Delete 删除 / Esc 取消 */
+document.addEventListener('keydown', e => {
+  const tag = (e.target && e.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
+  const L = activeLayer();
+  if (!L) return;
+  if (e.key === 'Escape') { state.activeLayer = null; renderLayerList(); syncLayerPanel(); render(); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    e.preventDefault();
+    deleteLayer(L.id); renderLayerList(); syncLayerPanel(); render(); return;
+  }
+  const step = e.shiftKey ? 2 : 0.4;
+  const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+  if (moves[e.key]) {
+    e.preventDefault();
+    L.x = clamp(L.x + moves[e.key][0], -30, 130);
+    L.y = clamp(L.y + moves[e.key][1], -30, 130);
+    syncLayerPanel(); render();
+  }
+});
 canvas.addEventListener('pointerup', endDrag);
 canvas.addEventListener('pointercancel', endDrag);
 
+function setDragMode(m) {
+  dragMode = m;
+  const box = $('#dragMode');
+  if (box) box.querySelectorAll('button').forEach(x => x.classList.toggle('on', x.dataset.m === m));
+  canvas.classList.toggle('drag-text', m === 'text');
+}
 $('#dragMode').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
-  dragMode = b.dataset.m;
-  $('#dragMode').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
-  canvas.classList.toggle('drag-text', dragMode === 'text');
+  setDragMode(b.dataset.m);
 });
 canvas.addEventListener('wheel', e => {
   if (!state.preset) return;
@@ -1803,6 +3052,339 @@ canvas.addEventListener('wheel', e => {
   $('#zoomVal').textContent = state.zoom + '%';
   render();
 }, { passive: false });
+
+/* ============================================================
+   字体 / 文字方向 / 素材图层：控件绑定
+   ============================================================ */
+function setPair(sId, nId, v, digits) {
+  const s = $(sId), n = $(nId), d = digits == null ? 1 : digits;
+  const num = Number(v);
+  if (!isFinite(num)) return;
+  if (s) s.value = num;
+  if (n) n.value = num.toFixed(d);
+}
+function pair(sId, nId, apply, digits) {
+  const s = $(sId), n = $(nId), d = digits == null ? 1 : digits;
+  if (!s || !n) return;
+  s.addEventListener('input', () => {
+    n.value = (+s.value).toFixed(d);
+    apply(+s.value);
+  });
+  n.addEventListener('input', () => {
+    const v = parseFloat(n.value);
+    if (!isFinite(v)) return;
+    s.value = v;
+    apply(v);
+  });
+  n.addEventListener('blur', () => { n.value = (+n.value || 0).toFixed(d); });
+}
+
+/* ---------- 字体 ---------- */
+$('#btnFontAdd').addEventListener('click', () => $('#fontFile').click());
+$('#fontFile').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f) return;
+  if (!/\.(ttf|otf|ttc|woff2?)$/i.test(f.name || '')) { toast('请选择 .ttf / .otf / .woff 字体文件'); return; }
+  toast('正在载入字体…');
+  let dataUrl;
+  try {
+    dataUrl = await new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(fr.result);
+      fr.onerror = () => rej(fr.error);
+      fr.readAsDataURL(f);
+    });
+  } catch (err) { toast('读取字体文件失败'); return; }
+
+  const id = 'cf' + Date.now().toString(36);
+  const rec = { id, name: (f.name || '字体').replace(/\.[^.]+$/, ''), family: 'ACSFont_' + id, src: dataUrl };
+  try {
+    await registerFontFace(rec);
+  } catch (err) {
+    toast('这个文件没能当作字体载入（可能不是有效的字体文件）');
+    return;
+  }
+  customFonts.push(rec);
+  try { await fontDBPut(rec); } catch (err) { toast('字体已可用，但本机存储不可用，下次启动需重新导入'); }
+  state.text.family = id;
+  fillFontSelects();
+  syncFontDelBtn();
+  render();
+  toast(`已导入字体「${rec.name}」`);
+});
+function syncFontDelBtn() {
+  const btn = $('#btnFontDel');
+  if (!btn) return;
+  const isCustom = customFonts.some(f => f.id === state.text.family);
+  btn.style.display = isCustom ? '' : 'none';
+}
+$('#btnFontDel').addEventListener('click', async () => {
+  const rec = customFonts.find(f => f.id === state.text.family);
+  if (!rec) return;
+  customFonts = customFonts.filter(f => f !== rec);
+  try { await fontDBDel(rec.id); } catch (err) { /* 存储不可用时只影响下次启动 */ }
+  state.text.family = 'system';
+  state.layers.forEach(L => { if (L.family === rec.id) L.family = 'system'; });
+  fillFontSelects(); syncFontDelBtn(); renderLayerList(); syncLayerPanel(); render();
+  toast(`已移除字体「${rec.name}」`);
+});
+$('#tFont').addEventListener('change', e => {
+  state.text.family = e.target.value;
+  syncFontDelBtn();
+  render();
+});
+
+$('#segWeight').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  state.text.weight = +b.dataset.v;
+  [...e.currentTarget.children].forEach(x => x.classList.toggle('on', x === b));
+  render();
+});
+$('#tItalic').addEventListener('change', e => { state.text.italic = e.target.checked; render(); });
+
+$('#segDir').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  state.text.dir = b.dataset.v;
+  [...e.currentTarget.children].forEach(x => x.classList.toggle('on', x === b));
+  const tips = {
+    h: '横排：常规左起排布。',
+    v: '竖排：逐字自上而下，列序从右往左；曲目一首一列，超出画面会自动缩字号。',
+    r90: '整块顺时针旋转 90°，字号按旋转后的长边计算，偏大时可再调小。',
+    r270: '整块逆时针旋转 90°，字号按旋转后的长边计算。'
+  };
+  $('#tDirHint').textContent = tips[state.text.dir] || '';
+  render();
+});
+$('#tLetter').addEventListener('input', e => {
+  state.text.letter = +e.target.value;
+  $('#tTrackVal').textContent = e.target.value;
+  render();
+});
+
+pair('#tSize', '#tSizeNum', v => {
+  state.text.size = v;
+  $('#tSizeVal').textContent = (+v).toFixed(1).replace(/\.0$/, '') + '%';
+  render();
+}, 1);
+pair('#tTrackSize', '#tTrackSizeNum', v => {
+  state.text.trackSize = v;
+  $('#tTrackSizeVal').textContent = (+v).toFixed(1) + '%';
+  render();
+}, 1);
+
+/* ---------- 素材图层 ---------- */
+function loadImageFile(file) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => {
+      const img = new Image();
+      img.onload = () => resolve({ img, src: fr.result, name: file.name });
+      img.onerror = () => reject(new Error('无法解码 ' + (file.name || '图片')));
+      img.src = fr.result;
+    };
+    fr.onerror = () => reject(fr.error || new Error('读取失败'));
+    fr.readAsDataURL(file);
+  });
+}
+
+function renderLayerList() {
+  const box = $('#asList');
+  if (!box) return;
+  if (!state.layers.length) {
+    box.innerHTML = '<div class="layer-empty">还没有素材图层。<br>点上面「＋ 图片素材」放第二张图，或「＋ 文字素材」在大标题之外另排一段字。</div>';
+  } else {
+    box.innerHTML = '';
+    for (let i = state.layers.length - 1; i >= 0; i--) {   // 列表里上层在上
+      const L = state.layers[i];
+      const row = document.createElement('div');
+      row.className = 'layer-row' + (L.id === state.activeLayer ? ' on' : '') + (L.visible === false ? ' off' : '');
+      row.dataset.id = L.id;
+      const ico = L.type === 'image'
+        ? `<img src="${L.src}" alt="">`
+        : 'A';
+      row.innerHTML =
+        `<div class="ico">${ico}</div>
+         <div class="nm">${(L.name || (L.type === 'image' ? '图片素材' : '文字素材'))}</div>
+         <div class="acts">
+           <button class="mini" data-act="vis" title="${L.visible === false ? '显示' : '隐藏'}">${L.visible === false ? '○' : '●'}</button>
+           <button class="mini" data-act="up" title="上移一层">↑</button>
+           <button class="mini" data-act="down" title="下移一层">↓</button>
+           <button class="mini danger" data-act="del" title="删除">×</button>
+         </div>`;
+      box.appendChild(row);
+    }
+  }
+  const cntEl = $('#layerCount');
+  if (cntEl) cntEl.textContent = state.layers.length ? state.layers.length + ' 个' : '';
+}
+
+function syncLayerPanel() {
+  const L = activeLayer();
+  const props = $('#asProps');
+  if (!props) return;
+  if (!L) { props.style.display = 'none'; return; }
+  props.style.display = '';
+  const isImg = L.type === 'image';
+  $('#asImgSize').style.display = isImg ? '' : 'none';
+  ['#asTextSize', '#asTextFont', '#asTextStyle', '#asTextDir', '#asTextColor', '#asTextAlign'].forEach(s => {
+    const el = $(s); if (el) el.style.display = isImg ? 'none' : '';
+  });
+  $('#asRadiusField').style.display = isImg ? '' : 'none';
+
+  setPair('#asX', '#asXNum', L.x, 1);
+  setPair('#asY', '#asYNum', L.y, 1);
+  setPair('#asW', '#asWNum', L.w, 1);
+  $('#asStretch').checked = !!L.stretch;
+  $('#asHRow').style.display = L.stretch ? '' : 'none';
+  setPair('#asH', '#asHNum', L.h || L.w, 1);
+  setPair('#asRot', '#asRotNum', L.rot || 0, 0);
+  $('#asRotVal').textContent = (L.rot || 0) + '°';
+  $('#asOpacity').value = L.opacity == null ? 100 : L.opacity;
+  $('#asOpVal').textContent = ($('#asOpacity').value) + '%';
+  $('#asRadius').value = L.radius || 0;
+  $('#asRadiusVal').textContent = (L.radius || 0) + '%';
+
+  if (!isImg) {
+    $('#asText').value = L.text == null ? '' : L.text;
+    $('#asFont').innerHTML = fontOptionHTML(L.family || 'system');
+    $('#asFont').value = L.family || 'system';
+    setPair('#asSize', '#asSizeNum', L.size || 7, 1);
+    setPair('#asLetter', '#asLetterNum', L.letter || 0, 0);
+    setPair('#asLine', '#asLineNum', L.line || 1.25, 2);
+    $('#segAsDir').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (L.dir || 'h')));
+    $('#segAsAlign').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (L.align || 'center')));
+    $('#asBold').checked = (+L.weight || 400) >= 600;
+    $('#asItalic').checked = !!L.italic;
+    $('#asShadow').checked = L.shadow !== false;
+    $('#asColor').value = L.color || '#ffffff';
+    $('#asColorText').value = L.color || '#ffffff';
+  }
+}
+
+function withActiveLayer(fn) {
+  const L = activeLayer();
+  if (!L) return;
+  fn(L);
+  render();
+}
+
+$('#asList').addEventListener('click', e => {
+  const row = e.target.closest('.layer-row');
+  if (!row) return;
+  const id = row.dataset.id;
+  const act = e.target.closest('[data-act]');
+  if (act) {
+    const L = layerById(id);
+    if (!L) return;
+    const a = act.dataset.act;
+    if (a === 'vis') L.visible = L.visible === false;
+    else if (a === 'del') deleteLayer(id);
+    else if (a === 'up' || a === 'down' || a === 'top' || a === 'bottom') moveLayer(id, a);
+    renderLayerList(); syncLayerPanel(); render();
+    return;
+  }
+  state.activeLayer = id;
+  renderLayerList(); syncLayerPanel(); render();
+});
+
+$('#asAddImg').addEventListener('click', () => $('#asFileInput').click());
+$('#asFileInput').addEventListener('change', async e => {
+  const files = [...(e.target.files || [])];
+  e.target.value = '';
+  if (!files.length) return;
+  let ok = 0, fail = 0;
+  for (const f of files) {
+    try {
+      const got = await loadImageFile(f);
+      addImageLayer(got.img, got.name);
+      // addImageLayer 里存的是 img.src，这里补上 dataURL 供缩略图用
+      const L = state.layers[state.layers.length - 1];
+      L.src = got.src;
+      ok++;
+    } catch (err) { fail++; }
+  }
+  if (ok) setDragMode('layer');
+  renderLayerList(); syncLayerPanel(); render();
+  toast(ok ? `已加 ${ok} 个图片素材${fail ? `，${fail} 个失败` : ''}，画布上可直接拖动` : '图片载入失败');
+});
+$('#asAddText').addEventListener('click', () => {
+  addTextLayer();
+  setDragMode('layer');
+  renderLayerList(); syncLayerPanel(); render();
+  toast('已加文字素材：画布上拖动，面板里改内容与字号');
+});
+
+pair('#asX', '#asXNum', v => withActiveLayer(L => { L.x = v; }), 1);
+pair('#asY', '#asYNum', v => withActiveLayer(L => { L.y = v; }), 1);
+pair('#asW', '#asWNum', v => withActiveLayer(L => { L.w = Math.max(1, v); }), 1);
+pair('#asH', '#asHNum', v => withActiveLayer(L => { L.h = Math.max(1, v); }), 1);
+pair('#asSize', '#asSizeNum', v => withActiveLayer(L => { L.size = Math.max(0.5, v); }), 1);
+pair('#asLetter', '#asLetterNum', v => withActiveLayer(L => { L.letter = v; }), 0);
+pair('#asLine', '#asLineNum', v => withActiveLayer(L => { L.line = v; }), 2);
+pair('#asRot', '#asRotNum', v => withActiveLayer(L => { L.rot = v; $('#asRotVal').textContent = v + '°'; }), 0);
+
+$('#asOpacity').addEventListener('input', e => {
+  $('#asOpVal').textContent = e.target.value + '%';
+  withActiveLayer(L => { L.opacity = +e.target.value; });
+});
+$('#asRadius').addEventListener('input', e => {
+  $('#asRadiusVal').textContent = e.target.value + '%';
+  withActiveLayer(L => { L.radius = +e.target.value; });
+});
+$('#asStretch').addEventListener('change', e => {
+  $('#asHRow').style.display = e.target.checked ? '' : 'none';
+  withActiveLayer(L => { L.stretch = e.target.checked; });
+});
+$('#asText').addEventListener('input', e => withActiveLayer(L => { L.text = e.target.value; }));
+$('#asFont').addEventListener('change', e => withActiveLayer(L => { L.family = e.target.value; }));
+$('#segAsDir').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  [...e.currentTarget.children].forEach(x => x.classList.toggle('on', x === b));
+  withActiveLayer(L => { L.dir = b.dataset.v; });
+});
+$('#segAsAlign').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  [...e.currentTarget.children].forEach(x => x.classList.toggle('on', x === b));
+  withActiveLayer(L => { L.align = b.dataset.v; });
+});
+$('#asBold').addEventListener('change', e => withActiveLayer(L => { L.weight = e.target.checked ? 700 : 400; }));
+$('#asItalic').addEventListener('change', e => withActiveLayer(L => { L.italic = e.target.checked; }));
+$('#asShadow').addEventListener('change', e => withActiveLayer(L => { L.shadow = e.target.checked; }));
+$('#asColor').addEventListener('input', e => {
+  $('#asColorText').value = e.target.value;
+  withActiveLayer(L => { L.color = e.target.value; });
+});
+$('#asColorText').addEventListener('change', e => {
+  if (!/^#[0-9a-f]{6}$/i.test(e.target.value)) return;
+  $('#asColor').value = e.target.value;
+  withActiveLayer(L => { L.color = e.target.value; });
+});
+['#asUp', '#asDown', '#asTop', '#asBottom'].forEach((sel, i) => {
+  const act = ['up', 'down', 'top', 'bottom'][i];
+  $(sel).addEventListener('click', () => {
+    const L = activeLayer(); if (!L) return;
+    moveLayer(L.id, act);
+    renderLayerList(); render();
+  });
+});
+$('#asDel').addEventListener('click', () => {
+  const L = activeLayer(); if (!L) return;
+  deleteLayer(L.id);
+  renderLayerList(); syncLayerPanel(); render();
+});
+$('#asDup').addEventListener('click', () => {
+  const L = activeLayer(); if (!L) return;
+  const copy = {};
+  for (const k in L) if (k[0] !== '_') copy[k] = L[k];
+  copy.id = newLayerId();
+  copy.x = clamp(L.x + 4, -30, 130);
+  copy.y = clamp(L.y + 4, -30, 130);
+  copy.name = (L.name || '素材') + ' 副本';
+  state.layers.push(copy);
+  state.activeLayer = copy.id;
+  renderLayerList(); syncLayerPanel(); render();
+});
 
 /* ============================================================
    控件绑定
@@ -1878,8 +3460,20 @@ $('#tBar').addEventListener('change', e => { state.text.bar = e.target.checked; 
 $('#tShadow').addEventListener('change', e => { state.text.shadow = e.target.checked; render(); });
 $('#quality').addEventListener('input', e => { state.quality = +e.target.value; $('#qVal').textContent = e.target.value; });
 $('#optMarks').addEventListener('change', e => { state.marks = e.target.checked; });
-$('#optBleed').addEventListener('change', e => { state.bleed = e.target.checked; });
+$('#optBleed').addEventListener('change', e => setBleed(e.target.checked));
+['#optBleedMM', '#ppBleedMM'].forEach(s => {
+  const el = $(s);
+  if (el) el.addEventListener('input', e => setBleed(undefined, e.target.value));
+});
+if ($('#ppBleed')) $('#ppBleed').addEventListener('change', e => setBleed(e.target.checked));
 $('#optGuides').addEventListener('change', e => { state.guides = e.target.checked; render(); });
+$('#optFoldMarks').addEventListener('change', e => {
+  state.foldMarks = e.target.checked;
+  if (!state.preset || !state.preset.folds) {
+    toast('当前格式没有折线（只对展开盒 / 盒套类有效）');
+  }
+  schedulePreview();
+});
 $('#btnReset').addEventListener('click', () => { state.offsetX = state.offsetY = 0; state.zoom = 100; $('#zoom').value = 100; $('#zoomVal').textContent = '100%'; render(); });
 
 /* ---------- 右栏分区折叠 ---------- */
@@ -2021,15 +3615,23 @@ function syncPrintUI() {
   $('#ppCount').value = pp.count;
   $('#ppCountRow').style.display = pp.mode === 'count' ? '' : 'none';
   $('#ppScale').value = pp.scale; $('#ppScaleVal').textContent = pp.scale + '%';
+  if ($('#ppComp')) { $('#ppComp').value = pp.comp; $('#ppCompVal').textContent = (+pp.comp).toFixed(1) + '%'; }
+  buildCalibSizes();
+  updateCompHint();
   $('#ppCut').checked = pp.cut;
+  $('#ppGuide').checked = !!pp.guide;
+  syncBleedUI();
   $('#segOrient').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === pp.orient));
   $('#segCount').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === pp.mode));
   $('#segDpi').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === pp.dpi));
 }
 
 $('#ppPaper').addEventListener('change', e => {
+  const old = state.print.paper;
   state.print.paper = e.target.value;
+  if ($('#calibSize') && $('#calibSize').value === old) $('#calibSize').value = state.print.paper;
   $('#ppCustom').style.display = state.print.paper === 'custom' ? '' : 'none';
+  updateCompHint();
   schedulePreview();
 });
 $('#ppCW').addEventListener('input', e => { state.print.customW = +e.target.value || 210; schedulePreview(); });
@@ -2042,7 +3644,29 @@ $('#ppScale').addEventListener('input', e => {
   $('#ppScaleVal').textContent = state.print.scale + '%';
   schedulePreview();
 });
+if ($('#ppComp')) $('#ppComp').addEventListener('input', e => {
+  state.print.comp = Math.max(80, Math.min(130, +e.target.value || 100));
+  $('#ppCompVal').textContent = state.print.comp.toFixed(1) + '%';
+  updateCompHint();
+  schedulePreview();
+});
+if ($('#ppMeas')) $('#ppMeas').addEventListener('input', e => {
+  const v = +e.target.value;
+  if (!v || v < 10) return;
+  const Lh = calibLen(calibSpec().w);
+  const c = Math.max(80, Math.min(130, Math.round(Lh / v * 1000) / 10));
+  state.print.comp = c;
+  $('#ppComp').value = c;
+  $('#ppCompVal').textContent = c.toFixed(1) + '%';
+  updateCompHint();
+  schedulePreview();
+});
+if ($('#calibSize')) {
+  $('#calibSize').addEventListener('change', updateCompHint);
+  $('#btnCalib').addEventListener('click', exportCalibration);
+}
 $('#ppCut').addEventListener('change', e => { state.print.cut = e.target.checked; schedulePreview(); });
+$('#ppGuide').addEventListener('change', e => { state.print.guide = e.target.checked; schedulePreview(); });
 $('#segOrient').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   state.print.orient = b.dataset.v;
@@ -2073,6 +3697,10 @@ allPresets = PRESETS.flatMap(g => g.items.map(p => Object.assign({}, p, { group:
 buildPresetList('');
 selectPreset(allPresets[0]);
 updateLayoutHint();
+syncTextInputs();
+renderLayerList();
+syncLayerPanel();
+loadCustomFonts();
 syncPrintUI();
 updateDirUI();
 render();
@@ -2133,9 +3761,58 @@ window.__acs = {
     return 'ok';
   },
   setGuides(v) { state.guides = !!v; $('#optGuides').checked = state.guides; render(); },
+  setBleed(on, mm) { setBleed(on === undefined ? undefined : !!on, mm === undefined ? undefined : +mm); return { bleed: state.bleed, bleedMM: state.bleedMM }; },
   setFill(v) { state.fill = v; $('#segFill').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v)); render(); },
   setTextOn(v) { state.text.on = !!v; $('#textOn').checked = state.text.on; render(); },
   setText(v) { Object.assign(state.text, v || {}); syncTextInputs(); render(); },
+  /* ---- 素材图层 ---- */
+  layers: () => state.layers,
+  addLayerImage(dataUrl, name) {
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        const L = addImageLayer(img, name || '图片素材');
+        L.src = dataUrl;
+        renderLayerList(); syncLayerPanel(); render();
+        resolve(L.id);
+      };
+      img.onerror = () => resolve(null);
+      img.src = dataUrl;
+    });
+  },
+  addLayerText(text, opts) {
+    const L = addTextLayer(text, opts);
+    renderLayerList(); syncLayerPanel(); render();
+    return L.id;
+  },
+  selectLayer(id) {
+    state.activeLayer = id;
+    renderLayerList(); syncLayerPanel(); render();
+    return !!activeLayer();
+  },
+  deleteLayer(id) {
+    deleteLayer(id || state.activeLayer);
+    renderLayerList(); syncLayerPanel(); render();
+  },
+  setLayer(id, patch) {
+    const L = layerById(id || state.activeLayer);
+    if (!L) return null;
+    Object.assign(L, patch || {});
+    renderLayerList(); syncLayerPanel(); render();
+    return L;
+  },
+  importFont(name, dataUrl) {
+    return (async () => {
+      const id = 'cf' + Date.now().toString(36);
+      const rec = { id, name: name || '导入字体', family: 'ACSFont_' + id, src: dataUrl };
+      await registerFontFace(rec);
+      customFonts.push(rec);
+      try { await fontDBPut(rec); } catch (e) {}
+      state.text.family = id;
+      fillFontSelects(); syncFontDelBtn(); render();
+      return id;
+    })();
+  },
   effectiveLayout,
   parseTracks,
   /* ---- 打印排版 / 导出位置 ---- */
@@ -2149,8 +3826,8 @@ window.__acs = {
   sheetCanvas(sheetIndex, dpi) {
     if (!state.preset) return null;
     const plan = planImposition(state.preset);
-    const cover = renderToBuffer(state.preset);
-    return drawSheet(plan, sheetIndex || 0, cover.canvas, dpi || sheetDpi(plan, +state.print.dpi));
+    const cover = renderToBuffer(state.preset, { bleedMM: bleedMMNow() });
+    return drawSheet(plan, sheetIndex || 0, cover, dpi || sheetDpi(plan, +state.print.dpi));
   },
   setPrint(opts) {
     Object.assign(state.print, opts || {});
@@ -2170,6 +3847,9 @@ window.__acs = {
       checked: [...state.checked],
       fmt: state.fmt,
       guides: state.guides,
+      foldMarks: state.foldMarks,
+      bleed: state.bleed,
+      bleedMM: state.bleedMM,
       fill: state.fill,
       textOn: state.text.on,
       layout: effectiveLayout(),
@@ -2185,12 +3865,19 @@ window.__acs = {
         return pl ? {
           paper: state.print.paper, paperKey: pl.paperKey, pw: pl.pw, ph: pl.ph,
           cols: pl.cols, rows: pl.rows, perSheet: pl.perSheet,
-          total: pl.total, sheetsCount: pl.sheetsCount, dpi: state.print.dpi
+          total: pl.total, sheetsCount: pl.sheetsCount, dpi: state.print.dpi,
+          scale: pl.scale, comp: pl.comp, cellW: pl.cellW, cellH: pl.cellH
         } : null;
       })()
     };
   },
-  presetList() { return allPresets.map(p => ({ id: p.id, name: p.name, group: p.group })); }
+  presetList() { return allPresets.map(p => ({ id: p.id, name: p.name, group: p.group })); },
+  /** 校准页 dataURL（供控制面/自动化导出，w/h 为 mm） */
+  calibration(opts) {
+    const o = opts || {};
+    const spec = o.w ? { key: 'custom', name: o.name || 'custom', w: o.w, h: o.h } : calibSpec();
+    return { spec, url: drawCalibration(spec, o.dpi || 300).toDataURL('image/png') };
+  }
 };
 window.__studio = window.__acs;
 
@@ -2212,6 +3899,13 @@ function syncTextInputs() {
   if ($('#textOn')) $('#textOn').checked = !!t.on;
   if ($('#segText')) $('#segText').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === t.pos));
   if ($('#segTextAlign')) $('#segTextAlign').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === t.align));
+  if ($('#tFont')) { $('#tFont').value = t.family || 'system'; if (typeof syncFontDelBtn === 'function') syncFontDelBtn(); }
+  if ($('#segWeight')) $('#segWeight').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.v === (+t.weight || 0)));
+  if ($('#tItalic')) $('#tItalic').checked = !!t.italic;
+  if ($('#segDir')) $('#segDir').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === (t.dir || 'h')));
+  if ($('#tLetter')) { $('#tLetter').value = t.letter || 0; if ($('#tTrackVal')) $('#tTrackVal').textContent = t.letter || 0; }
+  if ($('#tSizeNum')) $('#tSizeNum').value = (+t.size).toFixed(1);
+  if ($('#tTrackSizeNum')) $('#tTrackSizeNum').value = (+t.trackSize).toFixed(1);
   if (typeof syncTextOffsetUI === 'function') syncTextOffsetUI();
   updateLayoutHint();
 }
@@ -2248,10 +3942,11 @@ if (window.desktop && window.desktop.onMenu) {
           if (!state.preset) { toast('请先选择格式'); break; }
           if (!currentImageObj()) { toast('请先上传图片'); break; }
           const mm = physicalMM(state.preset);
-          const clean = renderToBuffer(state.preset);   // 不含辅助线
+          const b = bleedMMNow();
+          const clean = renderToBuffer(state.preset, { bleedMM: b });   // 不含预览辅助线，仅按「导出图带折痕线」决定是否画折痕
           const res = await window.desktop.printPDF({
             dataUrl: clean.canvas.toDataURL('image/jpeg', 0.95),
-            name: state.preset.name, mmW: mm.w, mmH: mm.h
+            name: state.preset.name, mmW: mm.w + b * 2, mmH: mm.h + b * 2
           });
           if (res && res.ok) toast('PDF 已保存');
           else if (res && res.reason === 'canceled') toast('已取消');

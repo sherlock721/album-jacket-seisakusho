@@ -1,8 +1,8 @@
 {
   "name": "album-cover-studio",
   "productName": "专辑封面制作所",
-  "version": "1.2.2",
-  "description": "本地离线的专辑封面制作所：内置 CD / MD / 黑胶 / 卡带 / 流媒体格式预设，支持按 A3/A4/A6 等纸张复制拼版打印",
+  "version": "1.3.0",
+  "description": "本地离线的专辑封面制作所：内置 CD / MD / 黑胶 / 卡带 / 流媒体格式预设，支持多素材图层、字体导入与文字方向，可拼版打印",
   "main": "electron/main.js",
   "author": "Album Jacket Seisakusho",
   "license": "AGPL-3.0-only",
