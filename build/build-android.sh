@@ -9,8 +9,11 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
-BT="$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)"
-PLATFORM="$(ls -d "$SDK"/platforms/android-* 2>/dev/null | sort -V | tail -1)"
+# 可通过 ANDROID_BUILD_TOOLS / ANDROID_PLATFORM 固定版本；CI 上固定为 35.0.0 / android-35
+BT="${ANDROID_BUILD_TOOLS:-$(ls -d "$SDK"/build-tools/* 2>/dev/null | sort -V | tail -1)}"
+PLATFORM="${ANDROID_PLATFORM:-$(ls -d "$SDK"/platforms/android-* 2>/dev/null | sort -V | tail -1)}"
+echo "build-tools: $BT"
+echo "platform:    $PLATFORM"
 JAR="$PLATFORM/android.jar"
 AAPT2="$BT/aapt2"
 D8="$BT/d8"
