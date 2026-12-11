@@ -73,10 +73,15 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-      - name: Install build-tools 35
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          SDK="$ANDROID_HOME"
+          if [ -z "$SDK" ]; then SDK="$ANDROID_SDK_ROOT"; fi
+          if [ -z "$SDK" ]; then echo "ANDROID_HOME not set"; exit 1; fi
+          echo "SDK=$SDK"
+          YES=true "$SDK/cmdline-tools/latest/bin/sdkmanager" \
+            "platforms;android-35" "build-tools;35.0.0"
       - name: Build APK
         run: bash build/build-android.sh
       - name: Upload Android asset
