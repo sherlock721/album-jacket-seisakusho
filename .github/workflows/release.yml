@@ -8,7 +8,6 @@ on:
 
 permissions:
   contents: write
-  issues: write
 
 jobs:
   create-release:
@@ -85,32 +84,10 @@ jobs:
           YES=true "$SDK/cmdline-tools/latest/bin/sdkmanager" \
             "platforms;android-35" "build-tools;35.0.0"
       - name: Build APK
-        id: buildapk
-        continue-on-error: true
-        shell: bash
         run: |
-          set -o pipefail
           export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
           export ANDROID_PLATFORM="$ANDROID_HOME/platforms/android-35"
-          bash -x build/build-android.sh 2>&1 | tee /tmp/android-build.log
-      - name: Report build failure
-        if: steps.buildapk.outcome == 'failure'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          BODY=$(tail -c 8000 /tmp/android-build.log)
-          gh issue create --title "CI debug: android build failed" \
-            --body "Run ${GITHUB_RUN_ID}
-          
-          <details><summary>log</summary>
-
-          \`\`\`
-          $BODY
-          \`\`\`
-          </details>"
-      - name: Fail if build failed
-        if: steps.buildapk.outcome == 'failure'
-        run: exit 1
+          bash build/build-android.sh
       - name: Upload Android asset
         uses: softprops/action-gh-release@v2
         with:
